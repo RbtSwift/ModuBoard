@@ -1,0 +1,6 @@
+{
+  "name": "ModuBoard",
+  "description": "Configurações e teclado modular para smartphone com estética GNOME Libadwaita da família ModuDock.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
