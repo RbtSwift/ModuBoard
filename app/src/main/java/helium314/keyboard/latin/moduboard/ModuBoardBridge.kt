@@ -3,23 +3,24 @@ package helium314.keyboard.latin.moduboard
 
 import android.view.KeyEvent
 import android.view.inputmethod.InputConnection
+import helium314.keyboard.keyboard.KeyboardActionListenerImpl
 import helium314.keyboard.latin.LatinIME
 import java.lang.ref.WeakReference
 
 /**
- * Ponte entre os módulos do ModuBoard (views da barra de sugestões) e o serviço
- * de IME, para ler o texto antes do cursor e inserir/substituir conteúdo.
+ * Ponte entre os módulos do ModuBoard (views da barra de sugestões) e o serviço de IME.
+ *
+ * Modificadores (Ctrl/Alt) NÃO são enviados à mão aqui: a fileira Dev despacha os
+ * `KeyCode.CTRL` / `KeyCode.ALT` pelo pipeline normal do teclado
+ * (`LatinIME.onCodeInput`), como o Hacker's Keyboard faz com seu "chording". Assim o
+ * `metaState` do motor é a única fonte de verdade, a próxima tecla (inclusive as do
+ * teclado principal) sai como `KeyEvent` com `META_CTRL_ON` via
+ * `InputLogic.sendDownUpKeyEventWithMetaState` — que já usa
+ * `KeyCharacterMap.VIRTUAL_KEYBOARD` e `FLAG_SOFT_KEYBOARD | FLAG_KEEP_TOUCH_MODE`,
+ * exatamente o que Termux/SSH esperam — e o estado decai sozinho após a tecla.
  */
 object ModuBoardBridge {
     private var imeRef: WeakReference<LatinIME>? = null
-
-    private fun keyEvent(action: Int, keyCode: Int, metaState: Int) =
-        KeyEvent(0L, 0L, action, keyCode, 0, metaState, -1, 0, 0)
-
-    /** true enquanto o Ctrl sticky do módulo Dev estiver armado. */
-    var ctrlArmed: Boolean = false
-    /** true enquanto o Alt sticky do módulo Dev estiver armado. */
-    var altArmed: Boolean = false
 
     fun attach(ime: LatinIME) {
         imeRef = WeakReference(ime)
@@ -27,17 +28,36 @@ object ModuBoardBridge {
 
     fun detach() {
         imeRef = null
-        ctrlArmed = false
-        altArmed = false
+        onEngineMetaChanged = null
     }
 
     val inputConnection: InputConnection?
         get() = imeRef?.get()?.currentInputConnection
 
+    /** Índice do metaState atual do motor (`META_CTRL_ON`, `META_ALT_ON`, …). */
+    val engineMeta: Int
+        get() = KeyboardActionListenerImpl.currentMetaState
+
+    val ctrlActive: Boolean
+        get() = engineMeta and KeyEvent.META_CTRL_MASK != 0
+
+    val altActive: Boolean
+        get() = engineMeta and KeyEvent.META_ALT_MASK != 0
+
+    /** Notifica as views da fileira Dev sempre que Ctrl/Alt mudam de estado. */
+    var onEngineMetaChanged: ((Int) -> Unit)?
+        get() = KeyboardActionListenerImpl.moduMetaListener
+        set(value) {
+            KeyboardActionListenerImpl.moduMetaListener = value
+        }
+
     fun textBeforeCursor(maxChars: Int = 60): String? =
         runCatching { inputConnection?.getTextBeforeCursor(maxChars, 0)?.toString() }.getOrNull()
 
-    /** Reaproveita o pipeline normal de teclas do teclado (ex.: alternar one-handed). */
+    /**
+     * Despacha um `KeyCode` do teclado pelo caminho nativo (inclui modificadores
+     * sticky, repetição, troca de layout e feedback de tecla).
+     */
     fun sendCode(code: Int) {
         runCatching { imeRef?.get()?.onCodeInput(code, -1, -1, false) }
     }
@@ -46,7 +66,7 @@ object ModuBoardBridge {
         runCatching { inputConnection?.commitText(text, 1) }
     }
 
-    /** Substitui [length] caracteres antes do cursor por [text]. */
+    /** Substitui [length] caracteres antes do cursor por [text] (usado pela calculadora). */
     fun replaceBeforeCursor(length: Int, text: String) {
         val ic = inputConnection ?: return
         runCatching {
@@ -55,22 +75,5 @@ object ModuBoardBridge {
             ic.commitText(text, 1)
             ic.endBatchEdit()
         }
-    }
-
-    /**
-     * Envia uma tecla física. Usado pelo módulo Dev (Esc, Tab, setas), respeitando
-     * os modificadores sticky Ctrl/Alt.
-     */
-    fun sendKey(keyCode: Int, withCtrl: Boolean = false, withAlt: Boolean = false) {
-        val ic = inputConnection ?: return
-        var meta = 0
-        if (withCtrl || ctrlArmed) meta = meta or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
-        if (withAlt || altArmed) meta = meta or KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON
-        runCatching {
-            ic.sendKeyEvent(keyEvent(KeyEvent.ACTION_DOWN, keyCode, meta))
-            ic.sendKeyEvent(keyEvent(KeyEvent.ACTION_UP, keyCode, meta))
-        }
-        ctrlArmed = false
-        altArmed = false
     }
 }

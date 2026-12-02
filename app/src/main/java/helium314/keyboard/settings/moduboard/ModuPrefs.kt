@@ -11,6 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
+import helium314.keyboard.latin.moduboard.ModuOneHand
+import helium314.keyboard.latin.moduboard.ModuOneHandState
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsActivity
@@ -155,27 +157,19 @@ val MODU_MODULES = listOf(
     ),
 )
 
-/** Modos one-handed do HeliBoard: chaves por orientação/layout (retrato, sem split, não dobrado). */
-private const val ONE_HANDED_ENABLED_KEY = "one_handed_mode_enabled_false_false_false"
-private const val ONE_HANDED_SCALE_KEY = "one_handed_mode_scale_false_false_false"
-
 /**
  * Efeitos colaterais de ligar/desligar um módulo. Os módulos implementados
  * apenas ajustam o motor do teclado; os futuros só guardam a flag.
  */
 fun applyModuleEffects(context: Context, moduleKey: String, enabled: Boolean) {
-    val prefs = context.prefs()
     when (moduleKey) {
-        "onehand" -> {
-            prefs.edit {
-                putBoolean(ONE_HANDED_ENABLED_KEY, enabled)
-                if (enabled) putFloat(ONE_HANDED_SCALE_KEY, 0.85f)
-            }
-            (context.getActivity() as? SettingsActivity)?.prefChanged()
-            helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload()
-        }
+        // liga já lateralizado à esquerda; o botão da barra superior cicla esquerda/direita/off
+        "onehand" -> ModuOneHand.setState(
+            context,
+            if (enabled) ModuOneHandState.LEFT else ModuOneHandState.OFF,
+        )
         "dev" -> if (!enabled) {
-            prefs.edit { putBoolean("moduboard_dev_row_visible", false) }
+            context.prefs().edit { putBoolean("moduboard_dev_row_visible", false) }
         }
     }
 }

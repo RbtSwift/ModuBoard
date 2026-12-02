@@ -49,6 +49,8 @@ import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.moduboard.ModuBoardBridge
 import helium314.keyboard.latin.moduboard.ModuCalc
 import helium314.keyboard.latin.moduboard.ModuModules
+import helium314.keyboard.latin.moduboard.ModuOneHand
+import helium314.keyboard.latin.moduboard.ModuOneHandState
 import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -149,6 +151,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
     private var moduDevRow: HorizontalScrollView? = null
     private var moduDevVisible = false
+    private var moduCtrlView: TextView? = null
+    private var moduAltView: TextView? = null
 
     private val toolbarKeyLayoutParams = LinearLayout.LayoutParams(
         resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width),
@@ -216,16 +220,20 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val textColor = Settings.getValues().mColors.get(ColorType.KEY_TEXT)
         row.setBackgroundColor(Settings.getValues().mColors.get(ColorType.STRIP_BACKGROUND))
-        for ((label, action) in moduDevKeys()) {
+        for (spec in moduDevKeySpecs()) {
             val key = TextView(context).apply {
-                text = label
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (label.length > 1) 12.5f else 15f)
-                setTextColor(textColor)
+                text = spec.label
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (spec.label.length > 1) 12.5f else 15f)
+                setTextColor(Settings.getValues().mColors.get(ColorType.KEY_TEXT))
                 gravity = Gravity.CENTER
-                setPadding(11.dpToPx(resources), 0, 11.dpToPx(resources), 0)
-                setOnClickListener { action() }
+                setPadding(12.dpToPx(resources), 0, 12.dpToPx(resources), 0)
+            }
+            if (spec.repeatable) setupModuRepeatable(key, spec.action)
+            else key.setOnClickListener { spec.action() }
+            when (spec.label) {
+                "Ctrl" -> moduCtrlView = key
+                "Alt" -> moduAltView = key
             }
             row.addView(key, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
         }
@@ -239,45 +247,124 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         addView(devRow, lp)
         moduDevRow = devRow
 
+        // realce de Ctrl/Alt segue o metaState real do motor (pode ser mudado pelo teclado principal)
+        ModuBoardBridge.onEngineMetaChanged = { updateModuModifierViews() }
+        updateModuModifierViews()
+
         if (ModuModules.devEnabled(context)) addModuDevToolbarKey()
         if (ModuModules.oneHandEnabled(context)) addModuOneHandToolbarKey()
         setModuDevRowVisible(ModuModules.devEnabled(context) && context.prefs().getBoolean(ModuModules.DEV_ROW_VISIBLE, false))
     }
 
+    /** Realce Accent quando o modificador está armado no motor. */
+    private fun updateModuModifierViews() {
+        val meta = ModuBoardBridge.engineMeta
+        moduCtrlView?.let { styleModuModifier(it, meta and KeyEvent.META_CTRL_MASK != 0) }
+        moduAltView?.let { styleModuModifier(it, meta and KeyEvent.META_ALT_MASK != 0) }
+    }
+
+    private fun styleModuModifier(view: TextView, active: Boolean) {
+        view.setTextColor(
+            if (active) moduAccent else Settings.getValues().mColors.get(ColorType.KEY_TEXT)
+        )
+        view.background = if (active) GradientDrawable().apply {
+            cornerRadius = 10.dpToPx(resources).toFloat()
+            setColor((moduAccent and 0x00FFFFFF) or 0x33000000)
+            setStroke(1.dpToPx(resources), (moduAccent and 0x00FFFFFF) or 0x88000000.toInt())
+        } else null
+    }
+
+    /** Repetição estilo CodeBoard: mantém pressionado e a tecla dispara em série. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupModuRepeatable(view: View, action: () -> Unit) {
+        val repeat = object : Runnable {
+            override fun run() {
+                if (!view.isPressed) return
+                action()
+                view.postDelayed(this, 60L)
+            }
+        }
+        view.setOnClickListener { action() }
+        view.setOnLongClickListener {
+            view.postDelayed(repeat, 60L)
+            true
+        }
+        view.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
+                view.removeCallbacks(repeat)
+            }
+            false
+        }
+    }
+
+    private data class ModuDevKeySpec(
+        val label: String,
+        val repeatable: Boolean = false,
+        val action: () -> Unit,
+    )
+
     private fun addModuOneHandToolbarKey() {
+        val inactiveColor = Settings.getValues().mColors.get(ColorType.TOOL_BAR_KEY)
         val button = TextView(context).apply {
-            text = "⇤"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            setTextColor(Settings.getValues().mColors.get(ColorType.TOOL_BAR_KEY))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             gravity = Gravity.CENTER
             tag = "modu_onehand"
             layoutParams = toolbarKeyLayoutParams
-            contentDescription = "Alternar modo uma mão"
-            setOnClickListener {
-                // mesmo caminho da tecla nativa de one-handed do HeliBoard
-                ModuBoardBridge.sendCode(KeyCode.TOGGLE_ONE_HANDED_MODE)
+        }
+        fun refresh(state: ModuOneHandState = ModuOneHand.currentState(context)) {
+            button.text = when (state) {
+                ModuOneHandState.OFF -> "1M"
+                ModuOneHandState.LEFT -> "⇤"
+                ModuOneHandState.RIGHT -> "⇥"
+            }
+            button.setTextColor(if (state == ModuOneHandState.OFF) inactiveColor else moduAccent)
+            button.alpha = if (state == ModuOneHandState.OFF) 0.6f else 1f
+            button.contentDescription = when (state) {
+                ModuOneHandState.OFF -> "Ativar modo uma mão"
+                ModuOneHandState.LEFT -> "Modo uma mão à esquerda (toque para a direita)"
+                ModuOneHandState.RIGHT -> "Modo uma mão à direita (toque para desligar)"
             }
         }
+        button.setOnClickListener { refresh(ModuOneHand.cycle(context)) }
+        refresh()
         toolbar.addView(button)
     }
 
-    private fun moduDevKeys(): List<Pair<String, () -> Unit>> = listOf(
-        "Esc" to { ModuBoardBridge.sendKey(KeyEvent.KEYCODE_ESCAPE) },
-        "Tab" to { ModuBoardBridge.sendKey(KeyEvent.KEYCODE_TAB) },
-        "Ctrl" to { ModuBoardBridge.ctrlArmed = !ModuBoardBridge.ctrlArmed },
-        "Alt" to { ModuBoardBridge.altArmed = !ModuBoardBridge.altArmed },
-        "←" to { ModuBoardBridge.sendKey(KeyEvent.KEYCODE_DPAD_LEFT) },
-        "↓" to { ModuBoardBridge.sendKey(KeyEvent.KEYCODE_DPAD_DOWN) },
-        "↑" to { ModuBoardBridge.sendKey(KeyEvent.KEYCODE_DPAD_UP) },
-        "→" to { ModuBoardBridge.sendKey(KeyEvent.KEYCODE_DPAD_RIGHT) },
-        "{" to { ModuBoardBridge.commit("{") },
-        "}" to { ModuBoardBridge.commit("}") },
-        "[" to { ModuBoardBridge.commit("[") },
-        "]" to { ModuBoardBridge.commit("]") },
-        ";" to { ModuBoardBridge.commit(";") },
-        "|" to { ModuBoardBridge.commit("|") },
-        "~" to { ModuBoardBridge.commit("~") },
-        ">" to { ModuBoardBridge.commit(">") },
+    /**
+     * Fileira Dev. Esc/Tab/setas/Ctrl/Alt passam por `sendCode`, o mesmo caminho das
+     * teclas físicas do teclado, para que os modificadores sticky e o envio de
+     * `KeyEvent` (com `KeyCharacterMap.VIRTUAL_KEYBOARD`) venham do motor — padrão do
+     * Hacker's Keyboard. Os símbolos entram por `commitText`, como no CodeBoard.
+     */
+    private fun moduDevKeySpecs(): List<ModuDevKeySpec> = listOf(
+        ModuDevKeySpec("Esc") { ModuBoardBridge.sendCode(KeyCode.ESCAPE) },
+        ModuDevKeySpec("Tab", repeatable = true) { ModuBoardBridge.sendCode(KeyCode.TAB) },
+        ModuDevKeySpec("Ctrl") { ModuBoardBridge.sendCode(KeyCode.CTRL) },
+        ModuDevKeySpec("Alt") { ModuBoardBridge.sendCode(KeyCode.ALT) },
+        ModuDevKeySpec("←", repeatable = true) { ModuBoardBridge.sendCode(KeyCode.ARROW_LEFT) },
+        ModuDevKeySpec("↓", repeatable = true) { ModuBoardBridge.sendCode(KeyCode.ARROW_DOWN) },
+        ModuDevKeySpec("↑", repeatable = true) { ModuBoardBridge.sendCode(KeyCode.ARROW_UP) },
+        ModuDevKeySpec("→", repeatable = true) { ModuBoardBridge.sendCode(KeyCode.ARROW_RIGHT) },
+        ModuDevKeySpec("{") { ModuBoardBridge.commit("{") },
+        ModuDevKeySpec("}") { ModuBoardBridge.commit("}") },
+        ModuDevKeySpec("(") { ModuBoardBridge.commit("(") },
+        ModuDevKeySpec(")") { ModuBoardBridge.commit(")") },
+        ModuDevKeySpec("[") { ModuBoardBridge.commit("[") },
+        ModuDevKeySpec("]") { ModuBoardBridge.commit("]") },
+        ModuDevKeySpec("<") { ModuBoardBridge.commit("<") },
+        ModuDevKeySpec(">") { ModuBoardBridge.commit(">") },
+        ModuDevKeySpec(";") { ModuBoardBridge.commit(";") },
+        ModuDevKeySpec(":") { ModuBoardBridge.commit(":") },
+        ModuDevKeySpec("|") { ModuBoardBridge.commit("|") },
+        ModuDevKeySpec("~") { ModuBoardBridge.commit("~") },
+        ModuDevKeySpec("/") { ModuBoardBridge.commit("/") },
+        ModuDevKeySpec("\\") { ModuBoardBridge.commit("\\") },
+        ModuDevKeySpec("=") { ModuBoardBridge.commit("=") },
+        ModuDevKeySpec("+") { ModuBoardBridge.commit("+") },
+        ModuDevKeySpec("-") { ModuBoardBridge.commit("-") },
+        ModuDevKeySpec("*") { ModuBoardBridge.commit("*") },
+        ModuDevKeySpec("&") { ModuBoardBridge.commit("&") },
+        ModuDevKeySpec("#") { ModuBoardBridge.commit("#") },
     )
 
     private fun addModuDevToolbarKey() {
@@ -446,6 +533,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        ModuBoardBridge.onEngineMetaChanged = null
         dismissMoreSuggestionsPanel()
     }
 

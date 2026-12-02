@@ -82,6 +82,29 @@ Também na Fase 3: `KeyboardTheme.getColorsForCurrentTheme` passou a respeitar
 `moduboard_action_icons_on_enter` controla os ícones de ação (Go/Buscar/Enviar/
 Feito) no rótulo do Enter em `KeyLabel.kt`.
 
+## Fase 3.1 — revisão contra Hacker's Keyboard, CodeBoard e Thumb-Key
+
+Os três projetos foram clonados em `/tmp` e lidos no código-fonte. O que cada um
+resolveu e o que entrou no ModuBoard:
+
+| Referência | O que foi lido | O que mudou aqui |
+|---|---|---|
+| [Hacker's Keyboard](https://github.com/klausw/hackerskeyboard) | `LatinIME.getMetaState/sendModifiedKeyDownUp/sendKeyDown/Up`, `ModifierKeyState`, o hack de ConnectBot (`CTRL_SEQUENCES`/`ESC_SEQUENCES`) | Ctrl/Alt deixaram de ser flags próprias: a fileira Dev despacha `KeyCode.CTRL`/`ALT` pelo `LatinIME.onCodeInput`, então o `metaState` é o do motor e a próxima tecla sai por `InputLogic.sendDownUpKeyEventWithMetaState` (com `KeyCharacterMap.VIRTUAL_KEYBOARD` e `FLAG_SOFT_KEYBOARD \| FLAG_KEEP_TOUCH_MODE`), que é o formato que Termux/SSH aceitam. O estado decai sozinho depois da tecla, como no HK |
+| [CodeBoard](https://github.com/gazlaws-dev/codeboard) | `layout/Definitions.addArrowsRow`, `addCopyPasteRow`, `addCustomRow`, `KeyboardLayoutBuilder.asRepeatable` | Fileira dev na ordem do CodeBoard (Esc, Tab, setas, depois símbolos agrupados `{ } ( ) [ ] < > ; : \| ~ / \\ = + - * & #`), setas e Tab com repetição ao segurar (60 ms), símbolos por `commitText` |
+| [Thumb-Key](https://github.com/dessalines/thumb-key) | `KeyboardPosition`, `getAutoKeyWidth`, `keyPadding`, `ToggleCtrlMode`, `sendDownUpKeyEvent` | O módulo uma mão virou um ciclo de um toque: desligado → esquerda → direita → desligado, gravando `one_handed_mode_enabled/gravity/scale_*` com escala 0,92 (teclas folgadas) e o botão da barra superior refletindo o estado (`1M`/`⇤`/`⇥`) |
+
+Outros ajustes da revisão:
+
+- **Feedback visual dos modificadores**: `KeyboardActionListenerImpl` passou a
+expor `currentMetaState` e um listener; a fileira Dev pinta Ctrl/Alt com o accent
+enquanto estão armados e volta ao normal quando a tecla consome o modificador.
+- **Calculadora**: guarda contra disparar no meio de um identificador
+(`form10km`, `x=25c`) e teste unitário cobrindo `1250*0.15=`, `(45+15)/2=`,
+`48/3`, `150+275`, divisão por zero e as conversões; o texto anterior na linha
+fica intacto porque só o token da expressão é substituído.
+- **Onboarding/estado padrão**: segue checando `InputMethodManager` a cada 600 ms
+e todas as `moduboard_module_*` continuam nascendo em `false`.
+
 ## Protótipo de UI
 
 `_ui-prototype/` guarda intacto o protótipo React/Vite (Design System Adwaita,

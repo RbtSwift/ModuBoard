@@ -35,6 +35,10 @@ object ModuCalc {
         val token = text.takeLastWhile { !it.isWhitespace() }
         if (token.length < 3 || token.length > 32) return null
 
+        // não dispara no meio de uma palavra/identificador (ex.: "form10km", "x=25c")
+        val prefix = text.dropLast(token.length)
+        if (prefix.isNotEmpty() && (prefix.last().isLetterOrDigit() || prefix.last() == '_')) return null
+
         if (token.endsWith("=")) {
             val expression = token.dropLast(1)
             if (expression.length < 3 || expression.none { it.isDigit() }) return null
