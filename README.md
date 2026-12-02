@@ -45,6 +45,17 @@ echo "sdk.dir=/caminho/do/android-sdk" > local.properties
 ./gradlew assembleDebug assembleRelease
 ```
 
+Nesta máquina o SDK fica em `Projetos/.android_tools/android-sdk` e o único JDK
+com `javac` em `Projetos/.android_tools/jdk-21` (o `java` do sistema é um JRE
+sem compilador):
+
+```bash
+export JAVA_HOME=/home/eusolravi/Projetos/.android_tools/jdk-21
+export PATH="$JAVA_HOME/bin:$PATH"
+export ANDROID_HOME=/home/eusolravi/Projetos/.android_tools/android-sdk
+./gradlew assembleDebug assembleRelease
+```
+
 APKs em `app/build/outputs/apk/{debug,release}/ModuBoard_0.1.0-phase1-*.apk`.
 
 ### Assinatura de release
