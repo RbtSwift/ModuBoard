@@ -34,6 +34,8 @@ import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.CoordinateUtils;
 import helium314.keyboard.latin.common.InputPointers;
 import helium314.keyboard.latin.define.DebugFlags;
+import helium314.keyboard.latin.moduboard.ModuBoardBridge;
+import helium314.keyboard.latin.moduboard.ModuCorners;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.settings.SettingsValues;
 import helium314.keyboard.latin.utils.KtxKt;
@@ -145,6 +147,13 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private long mStartTime;
     private boolean mInHorizontalSwipe = false;
     private boolean mInVerticalSwipe = false;
+
+    // ModuBoard (Fase 4): micro-gesto de canto na tecla onde o dedo desceu.
+    @Nullable private Key mModuCornerKey;
+    private char mModuCornerLetter;
+    private int mModuCorner = ModuCorners.NONE;
+    private float mModuCornerThreshold;
+    private boolean mModuLongPressCancelled;
 
     // true if keyboard layout has been changed.
     private boolean mKeyboardLayoutHasBeenChanged;
@@ -739,7 +748,98 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             mStartX = x;
             mStartY = y;
             mStartTime = SystemClock.elapsedRealtime();
+            startModuCornerGesture(key);
         }
+    }
+
+    // ---- ModuBoard (Fase 4): micro-gestos de canto ----
+
+    private void startModuCornerGesture(@NonNull final Key key) {
+        mModuCornerKey = null;
+        mModuCorner = ModuCorners.NONE;
+        if (!ModuCorners.enabled()) return;
+        final char letter = ModuCorners.letterFor(key.getCode(), key.getLabel());
+        if (letter == '\u0000') return;
+        mModuCornerKey = key;
+        mModuCornerLetter = letter;
+        mModuCornerThreshold = ModuCorners.thresholdPx(key.getHeight(), key.getDrawWidth());
+    }
+
+    private void resetModuCornerGesture() {
+        if (mModuCornerKey != null && mModuCorner != ModuCorners.NONE) {
+            sDrawingProxy.showModuCornerPreview(mModuCornerKey, ModuCorners.NONE);
+        }
+        mModuCornerKey = null;
+        mModuCorner = ModuCorners.NONE;
+        mModuLongPressCancelled = false;
+    }
+
+    private boolean isWithinModuCornerArea(@NonNull final Key key, final int x, final int y) {
+        final float margin = key.getHeight() * 0.35f;
+        return key.squaredDistanceToEdge(x, y) <= margin * margin;
+    }
+
+    /**
+     * @return true se um canto está ativo e o evento não deve seguir o fluxo normal.
+     */
+    private boolean updateModuCornerGesture(final int x, final int y) {
+        if (mModuCornerKey == null) return false;
+        if (isShowingPopupKeysPanel()) {
+            // o long-press já abriu os popups: não roubar o gesto
+            resetModuCornerGesture();
+            return false;
+        }
+        final int dx = x - mStartX;
+        final int dy = y - mStartY;
+        final float distance = Math.abs(dx) + Math.abs(dy);
+
+        if (distance < mModuCornerThreshold) {
+            // FlickBoard: voltar ao centro desarma o canto sem disparar nada
+            if (mModuCorner != ModuCorners.NONE) {
+                mModuCorner = ModuCorners.NONE;
+                sDrawingProxy.showModuCornerPreview(mModuCornerKey, ModuCorners.NONE);
+            }
+            if (mModuLongPressCancelled && mModuCornerKey != null) {
+                // rearma o long-press cancelado quando o dedo volta ao centro
+                mModuLongPressCancelled = false;
+                startLongPressTimer(mModuCornerKey);
+            }
+            return false;
+        }
+        if (!isWithinModuCornerArea(mModuCornerKey, x, y)) {
+            // Saiu da tecla: deixa seleção por arrasto / glide typing assumirem.
+            resetModuCornerGesture();
+            return false;
+        }
+
+        final int corner = ModuCorners.cornerFor(dx, dy);
+        if (corner != mModuCorner) {
+            mModuCorner = corner;
+            sDrawingProxy.showModuCornerPreview(mModuCornerKey, corner);
+            // um canto escolhido cancela o long-press da tecla
+            sTimerProxy.cancelLongPressTimersOf(this);
+            mModuLongPressCancelled = true;
+            if (corner != ModuCorners.NONE) {
+                sListener.onCustomRequest(KeyboardActionListener.CustomAction.PERFORM_HAPTIC);
+            }
+        }
+        return mModuCorner != ModuCorners.NONE;
+    }
+
+    private void dispatchModuCorner(final int x, final int y) {
+        final Key key = mModuCornerKey;
+        final int corner = mModuCorner;
+        final char letter = mModuCornerLetter;
+        resetModuCornerGesture();
+        if (key == null || corner == ModuCorners.NONE) return;
+        final ModuCorners.CornerAction action = ModuCorners.actionFor(letter, corner);
+        if (action == null) return;
+        if (action.text != null) {
+            sListener.onCodeInput(action.text.codePointAt(0), x, y, false);
+        } else {
+            ModuBoardBridge.INSTANCE.sendKeyChord(action.keyCode, action.metaState);
+        }
+        callListenerOnRelease(key, key.getCode(), false);
     }
 
     private void startKeySelectionByDraggingFinger(Key key) {
@@ -1001,6 +1101,11 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
 
+        // ModuBoard: enquanto o dedo está na tecla de origem, o arrasto pode virar canto
+        if (updateModuCornerGesture(x, y)) {
+            return;
+        }
+
         final Key newKey = onMoveKey(x, y);
         final int lastX = mLastX;
         final int lastY = mLastY;
@@ -1076,6 +1181,16 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         mCurrentRepeatingKeyCode = Constants.NOT_A_CODE;
         // Release the last pressed key.
         setReleasedKeyGraphics(currentKey, true);
+
+        // ModuBoard: canto escolhido substitui a letra principal
+        if (mModuCorner != ModuCorners.NONE) {
+            if (!mIsTrackingForActionDisabled && !isShowingPopupKeysPanel()) {
+                dispatchModuCorner(x, y);
+                if (isInSlidingKeyInput) callListenerOnFinishSlidingInput();
+                return;
+            }
+        }
+        resetModuCornerGesture();
 
         if (mInHorizontalSwipe && currentKey.getCode() == KeyCode.DELETE) {
             sListener.onUpWithDeletePointerActive();

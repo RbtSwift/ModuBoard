@@ -721,6 +721,30 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         } else if (code == KeyCode.LANGUAGE_SWITCH) {
             drawKeyPopupHint(key, canvas, paint, params);
         }
+
+        // ModuBoard: rótulos dos cantos dos micro-gestos (nada é desenhado com o módulo off)
+        helium314.keyboard.latin.moduboard.ModuCornerHints.draw(canvas, key, mModuCornerPaint,
+                key == mModuCornerPreviewKey ? mModuCornerPreviewCorner
+                        : helium314.keyboard.latin.moduboard.ModuCorners.NONE);
+    }
+
+    // ---- ModuBoard (Fase 4): realce do canto alvo ----
+
+    private final Paint mModuCornerPaint = new Paint();
+    @Nullable private Key mModuCornerPreviewKey = null;
+    private int mModuCornerPreviewCorner = helium314.keyboard.latin.moduboard.ModuCorners.NONE;
+
+    @Override
+    public void showModuCornerPreview(@Nullable final Key key, final int corner) {
+        final Key oldKey = mModuCornerPreviewKey;
+        mModuCornerPreviewKey = key;
+        mModuCornerPreviewCorner = corner;
+        if (oldKey != null && oldKey != key) {
+            invalidateKey(oldKey);
+        }
+        if (key != null) {
+            invalidateKey(key);
+        }
     }
 
     private boolean fitsTextIntoWidth(final int width, final String text, final Paint paint) {

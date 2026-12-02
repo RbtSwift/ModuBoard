@@ -138,9 +138,9 @@ val MODU_MODULES = listOf(
         accent = 0xFFE66100,
     ),
     ModuModuleMeta(
-        key = "diagonal_gestures",
-        title = "Gestos Diagonais nas Teclas",
-        description = "Arrastar para os cantos da tecla insere números e símbolos sem abrir o popup.",
+        key = "gestures",
+        title = "Gestos Diagonais (Cantos)",
+        description = "Arrastar para o canto da tecla insere números, símbolos e atalhos (Ctrl+Z/C/V) sem abrir o popup.",
         accent = 0xFFFF6EA0,
     ),
     ModuModuleMeta(
@@ -170,6 +170,10 @@ fun applyModuleEffects(context: Context, moduleKey: String, enabled: Boolean) {
         )
         "dev" -> if (!enabled) {
             context.prefs().edit { putBoolean("moduboard_dev_row_visible", false) }
+        }
+        // dicas e detecção são lidas do motor: recarrega para refletir na hora
+        "gestures" -> runCatching {
+            helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload()
         }
     }
 }

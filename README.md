@@ -105,6 +105,61 @@ fica intacto porque só o token da expressão é substituído.
 - **Onboarding/estado padrão**: segue checando `InputMethodManager` a cada 600 ms
 e todas as `moduboard_module_*` continuam nascendo em `false`.
 
+## Fase 4 — gestos diagonais / cantos nas teclas
+
+Módulo `moduboard_module_gestures`, desligado por padrão. Com ele desligado o
+`PointerTracker` nem coleta estado de canto: toque, long-press e glide typing
+ficam exatamente como no HeliBoard.
+
+**Referências lidas em `/tmp`**
+
+| Projeto | O que foi estudado | O que foi usado |
+|---|---|---|
+| [Unexpected Keyboard](https://github.com/Julow/Unexpected-Keyboard) | `Pointers.onTouchMove`: deadzone `|dx| + |dy| < swipe_dist_px`, direção por `atan2(dy,dx)` em 16 setores, `moved_to_center()` para desarmar o gesto, `getNearestKeyAtDirection` | Deadzone em soma absoluta (fração da tecla + piso de 10 px), quatro cantos por quadrante e cancelamento ao voltar ao centro |
+| [FlickBoard](https://github.com/nightkr/flickboard) | `ui/Key.kt`: `swipeSlopSquared`, comparação de distância ao ponto inicial, `mostExtremePosFromDown`, release antes do slop = tap | Canto só dispara no up; abaixo do limiar continua letra; relativo ao ponto de descida, não à tecla |
+
+**Como funciona** (`latin/moduboard/ModuCorners.kt`)
+
+- `distance = |dx| + |dy|`; abaixo de `thresholdPx` o toque é letra normal.
+- Limiar = `min(altura, 1,2 × largura) × fator`, com sensibilidade
+`Curto 0,15` / `Padrão 0,25` / `Longo 0,38` e piso de 10 px.
+- Arrastos quase retos (um eixo < 30% do outro) não são canto — evita símbolo
+acidental em deslizes horizontais.
+- Canto ativo cancela o timer de long-press; voltar ao centro desarma o canto e
+**rearma** o long-press (padrão do FlickBoard).
+- Sair da tecla (margem de 35% da altura) devolve o evento ao fluxo normal: o
+glide typing e a seleção por arrasto continuam funcionando.
+
+`PointerTracker` integra nos três pontos do ciclo de toque: `onDownEventInternal`
+marca a tecla mapeada, `onMoveEventInternal` atualiza o canto e
+`onUpEventInternal` despacha o canto **no lugar** da letra (com
+`callListenerOnRelease` para fechar o estado da tecla). Texto entra por
+`onCodeInput`; atalhos como `Ctrl+Z` saem como `KeyEvent` com
+`KeyCharacterMap.VIRTUAL_KEYBOARD` e flags de teclado virtual
+(`ModuBoardBridge.sendKeyChord`), o mesmo formato do Thumb-Key que Termux aceita.
+
+**Mapa dos cantos**
+
+| Teclas | NW | NE | SW / SE |
+|---|---|---|---|
+| Q..P | `1`..`0` | `! @ # $ % ^ & * ( )` | `@ # $ _ & - + ( )` |
+| A..L | `! ? / : ; " ' = *` | símbolos seguintes | pontuação de programação |
+| Z..M | `{ } [ ] \| ~` | `Ctrl+Z`, `Ctrl+C`, `Ctrl+V` em Z, C, V | `< > \| ~ _ + [ ]` |
+
+**Dicas visuais** (`latin/moduboard/ModuCornerHints.kt`)
+
+`MainKeyboardView.onDrawKeyTopVisuals` desenha os quatro rótulos por tecla, com
+fonte reduzida (~20% da altura) e texto `KEY_TEXT` em alfa 0x70 — logo acompanha
+Claro/Escuro/AMOLED. O canto alvo ganha fundo e texto no accent `#FF6EA0`;
+`DrawingProxy.showModuCornerPreview` liga o `PointerTracker` ao desenho via
+`invalidateKey`. Um cache de 500 ms evita ler preferências a cada tecla.
+
+**Ajustes na UI**
+
+Com o módulo ligado, a subtela **Módulos** mostra o grupo “Gestos Diagonais” com
+os botões *Curto / Padrão / Longo*, o switch “Mostrar dicas nos cantos” e uma
+prévia de tecla com os quatro cantos. Tudo recarrega o teclado na hora.
+
 ## Protótipo de UI
 
 `_ui-prototype/` guarda intacto o protótipo React/Vite (Design System Adwaita,

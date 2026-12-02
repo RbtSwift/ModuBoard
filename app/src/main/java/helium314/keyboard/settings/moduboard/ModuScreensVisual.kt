@@ -2,11 +2,21 @@
 package helium314.keyboard.settings.moduboard
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,6 +31,7 @@ import androidx.core.content.edit
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.common.Constants.Separators
+import helium314.keyboard.latin.moduboard.ModuCorners
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ToolbarKey
@@ -335,6 +346,7 @@ fun ModuModulesScreen(onBack: () -> Unit) {
                                 "calc" -> ModuGlyph.SLIDERS
                                 "dev" -> ModuGlyph.WRENCH
                                 "onehand" -> ModuGlyph.BLOCKS
+                                "gestures" -> ModuGlyph.KEYBOARD
                                 "diagonal_gestures" -> ModuGlyph.KEYBOARD
                                 "offline_voice" -> ModuGlyph.GLOBE
                                 else -> ModuGlyph.TOOLBAR
@@ -343,6 +355,56 @@ fun ModuModulesScreen(onBack: () -> Unit) {
                     },
                     showDivider = index < MODU_MODULES.size - 1,
                 )
+            }
+        }
+
+        // Ajustes do módulo de gestos (aparecem só quando ele está ativo)
+        if (remember(tick) { prefs.getBoolean(ModuPrefKeys.module("gestures"), false) }) {
+            val sensitivity = remember(tick) { ModuCorners.sensitivity(ctx) }
+            val hints = remember(tick) { prefs.getBoolean(ModuCorners.HINTS_KEY, true) }
+            ModuGroup(title = "Gestos Diagonais") {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Sensibilidade do arrasto", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            ModuCorners.SENSITIVITY_SHORT to "Curto",
+                            ModuCorners.SENSITIVITY_DEFAULT to "Padrão",
+                            ModuCorners.SENSITIVITY_LONG to "Longo",
+                        ).forEach { (id, label) ->
+                            ModuPillButton(
+                                text = label,
+                                filled = sensitivity == id,
+                                onClick = {
+                                    ModuCorners.setSensitivity(ctx, id)
+                                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                                    tick++
+                                },
+                            )
+                        }
+                    }
+                    Text(
+                        "Curto dispara com pouco movimento; Longo exige um arrasto maior antes do canto aparecer.",
+                        color = moduColors().accentText,
+                        fontSize = 12.sp,
+                    )
+                }
+                ModuSwitchRow(
+                    title = "Mostrar dicas nos cantos",
+                    subtitle = "Rótulos discretos nas teclas com o módulo ativo",
+                    checked = hints,
+                    onCheckedChange = { on ->
+                        prefs.edit { putBoolean(ModuCorners.HINTS_KEY, on) }
+                        KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                        tick++
+                    },
+                )
+                Column(Modifier.padding(16.dp)) {
+                    ModuGesturePreview(
+                        letter = "Q",
+                        hints = hints,
+                        corners = listOf("1", "!", "@", "#"),
+                    )
+                }
             }
         }
 
@@ -357,7 +419,35 @@ fun ModuModulesScreen(onBack: () -> Unit) {
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ModuNote("Ativos nesta versão: _calc (pílula de resultado), _dev (fileira Esc/Tab/Ctrl/Alt/setas/símbolos) e _onehand (one-handed com escala ampliada). As chaves _diagonal_gestures, _offline_voice e _modudock_sync ficam prontas para as próximas fases.")
+            ModuNote("Ativos nesta versão: _calc (pílula de resultado), _dev (fileira Esc/Tab/Ctrl/Alt/setas/símbolos), _onehand (one-handed com escala ampliada) e _gestures (cantos com números, símbolos e atalhos). As chaves _offline_voice e _modudock_sync ficam prontas para as próximas fases.")
+        }
+    }
+}
+
+/** Prévia estática de uma tecla com os quatro cantos do módulo de gestos. */
+@Composable
+private fun ModuGesturePreview(letter: String, hints: Boolean, corners: List<String>) {
+    val c = moduColors()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(96.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (c.isDark) Color(0xFF2A2A2A) else Color.White),
+    ) {
+        Text(
+            letter,
+            modifier = Modifier.align(Alignment.Center),
+            color = if (c.isDark) Color(0xFFECECEC) else Color(0xFF1E1E1E),
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (hints) {
+            val soft = if (c.isDark) Color(0x99FFFFFF) else Color(0x99000000)
+            Text(corners[0], Modifier.align(Alignment.TopStart).padding(10.dp), color = soft, fontSize = 11.sp)
+            Text(corners[1], Modifier.align(Alignment.TopEnd).padding(10.dp), color = soft, fontSize = 11.sp)
+            Text(corners[2], Modifier.align(Alignment.BottomStart).padding(10.dp), color = soft, fontSize = 11.sp)
+            Text(corners[3], Modifier.align(Alignment.BottomEnd).padding(10.dp), color = soft, fontSize = 11.sp)
         }
     }
 }

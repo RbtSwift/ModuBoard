@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.moduboard
 
+import android.os.SystemClock
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.inputmethod.InputConnection
 import helium314.keyboard.keyboard.KeyboardActionListenerImpl
@@ -60,6 +62,24 @@ object ModuBoardBridge {
      */
     fun sendCode(code: Int) {
         runCatching { imeRef?.get()?.onCodeInput(code, -1, -1, false) }
+    }
+
+    /**
+     * Atalho completo (ex.: Ctrl+Z, Ctrl+C, Ctrl+V) usado pelos cantos das teclas.
+     * Um par down/up com `KeyCharacterMap.VIRTUAL_KEYBOARD` e as flags de teclado
+     * virtual, igual ao `sendDownUpKeyEvent` do Thumb-Key — funciona em apps e em
+     * terminais (Termux/SSH).
+     */
+    fun sendKeyChord(keyCode: Int, metaState: Int) {
+        val ic = inputConnection ?: return
+        val now = SystemClock.uptimeMillis()
+        val flags = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
+        runCatching {
+            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, metaState,
+                KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags))
+            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0, metaState,
+                KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags))
+        }
     }
 
     fun commit(text: String) {

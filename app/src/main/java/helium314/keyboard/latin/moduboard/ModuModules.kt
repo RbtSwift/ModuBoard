@@ -20,8 +20,10 @@ object ModuModules {
     /** Modo Uma Mão / Teclas Gigantes (one-handed com escala ampliada). */
     const val ONE_HAND = "moduboard_module_onehand"
 
+    /** Gestos diagonais / cantos nas teclas. */
+    const val GESTURES = "moduboard_module_gestures"
+
     /** Reservados para as próximas fases. */
-    const val DIAGONAL_GESTURES = "moduboard_module_diagonal_gestures"
     const val OFFLINE_VOICE = "moduboard_module_offline_voice"
     const val MODUDOCK_SYNC = "moduboard_module_modudock_sync"
 
