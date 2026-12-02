@@ -60,6 +60,35 @@ object ModuBoardBridge {
     fun textBeforeCursor(maxChars: Int = 60): String? =
         runCatching { inputConnection?.getTextBeforeCursor(maxChars, 0)?.toString() }.getOrNull()
 
+    /** Texto selecionado no campo ativo (usado pelo Assistente de IA). */
+    fun selectedText(maxChars: Int = 4000): String? =
+        runCatching { inputConnection?.getSelectedText(maxChars)?.toString() }.getOrNull()
+
+    /**
+     * Substitui a seleção ou o trecho capturado antes do cursor por [text].
+     * Com seleção ativa, `commitText` já troca o trecho selecionado.
+     */
+    fun replaceCaptured(captured: String, fromSelection: Boolean, text: String) {
+        val ic = inputConnection ?: return
+        runCatching {
+            ic.beginBatchEdit()
+            if (!fromSelection && captured.isNotEmpty()) ic.deleteSurroundingText(captured.length, 0)
+            ic.commitText(text, 1)
+            ic.endBatchEdit()
+        }
+    }
+
+    /** Insere [text] numa nova linha depois do trecho capturado. */
+    fun insertBelow(captured: String, fromSelection: Boolean, text: String) {
+        val ic = inputConnection ?: return
+        runCatching {
+            ic.beginBatchEdit()
+            if (fromSelection && captured.isNotEmpty()) ic.commitText(captured, 1)
+            ic.commitText("\n" + text.trim(), 1)
+            ic.endBatchEdit()
+        }
+    }
+
     /**
      * Despacha um `KeyCode` do teclado pelo caminho nativo (inclui modificadores
      * sticky, repetição, troca de layout e feedback de tecla).

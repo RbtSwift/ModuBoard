@@ -110,7 +110,7 @@ fun writePref(context: Context, key: String, block: android.content.SharedPrefer
     (context.getActivity() as? SettingsActivity)?.prefChanged()
 }
 
-/** Catálogo dos 5 módulos reais do ModuBoard. */
+/** Catálogo dos 6 módulos reais do ModuBoard. */
 data class ModuModuleMeta(
     val key: String,
     val title: String,
@@ -149,6 +149,12 @@ val MODU_MODULES = listOf(
         description = "Ditado local pelo microfone da barra superior, com modelo baixado sob demanda — nada sai do aparelho.",
         accent = 0xFF6366F1,
     ),
+    ModuModuleMeta(
+        key = "ai",
+        title = "Assistente de IA",
+        description = "Painel ✨ sobre o teclado para corrigir, reescrever, resumir e traduzir com a sua própria API Key.",
+        accent = 0xFF8B5CF6,
+    ),
 )
 
 /**
@@ -174,6 +180,11 @@ fun applyModuleEffects(context: Context, moduleKey: String, enabled: Boolean) {
             helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload()
             helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.closePanel()
             if (!enabled) helium314.keyboard.latin.moduboard.voice.ModuWhisperEngine.release()
+        }
+        // o botão ✨ aparece/desaparece com a recarga do tema; fecha o painel ao desligar
+        "ai" -> runCatching {
+            helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload()
+            helium314.keyboard.latin.moduboard.ai.ModuAiHost.closePanel()
         }
     }
 }

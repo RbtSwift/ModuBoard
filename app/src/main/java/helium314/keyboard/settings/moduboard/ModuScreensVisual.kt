@@ -355,6 +355,7 @@ fun ModuModulesScreen(onBack: () -> Unit) {
                                 "gestures" -> ModuGlyph.KEYBOARD
                                 "diagonal_gestures" -> ModuGlyph.KEYBOARD
                                 "voice" -> ModuGlyph.GLOBE
+                                "ai" -> ModuGlyph.SPARKLES
                                 else -> ModuGlyph.TOOLBAR
                             },
                         )
@@ -419,6 +420,11 @@ fun ModuModulesScreen(onBack: () -> Unit) {
             ModuVoiceGroup(tick = tick, onChanged = { tick++ })
         }
 
+        // Assistente de IA: provedor, chave, modelo, teste e prompts próprios
+        if (remember(tick) { prefs.getBoolean(ModuPrefKeys.module("ai"), false) }) {
+            ModuAiSettingsGroup(tick = tick, onChanged = { tick++ })
+        }
+
         ModuGroup(title = "Estado") {
             ModuActionRow(
                 title = "$active de ${MODU_MODULES.size} módulos ativos",
@@ -430,7 +436,7 @@ fun ModuModulesScreen(onBack: () -> Unit) {
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ModuNote("Ativos nesta versão: _calc (pílula de resultado), _dev (fileira Esc/Tab/Ctrl/Alt/setas/símbolos), _onehand (one-handed com escala ampliada), _gestures (cantos com números, símbolos e atalhos) e _voice (ditado local com Whisper a partir do microfone da barra superior).")
+            ModuNote("Ativos nesta versão: _calc (pílula de resultado), _dev (fileira Esc/Tab/Ctrl/Alt/setas/símbolos), _onehand (one-handed com escala ampliada), _gestures (cantos com números, símbolos e atalhos), _voice (ditado local com Whisper a partir do microfone da barra superior) e _ai (painel ✨ que corrige, reescreve, resume e traduz com o seu provedor).")
         }
     }
 }

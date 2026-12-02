@@ -550,6 +550,7 @@ public class LatinIME extends InputMethodService implements
         mSettings.startListener();
         helium314.keyboard.latin.moduboard.ModuBoardBridge.INSTANCE.attach(this);
         helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.INSTANCE.attach(this);
+        helium314.keyboard.latin.moduboard.ai.ModuAiHost.INSTANCE.attach(this);
         KeyboardIconsSet.Companion.getInstance().loadIcons(this);
         mRichImm = RichInputMethodManager.getInstance();
         AudioAndHapticFeedbackManager.init(this);
@@ -709,6 +710,7 @@ public class LatinIME extends InputMethodService implements
     public void onDestroy() {
         helium314.keyboard.latin.moduboard.ModuBoardBridge.INSTANCE.detach();
         helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.INSTANCE.detach();
+        helium314.keyboard.latin.moduboard.ai.ModuAiHost.INSTANCE.detach();
         helium314.keyboard.latin.moduboard.voice.ModuWhisperEngine.INSTANCE.release();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();

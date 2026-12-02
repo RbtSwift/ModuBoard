@@ -26,6 +26,9 @@ object ModuModules {
     /** Voz Offline Local (Whisper) com microfone na barra superior. */
     const val VOICE = "moduboard_module_voice"
 
+    /** Assistente de IA (provedor próprio) com painel ✨ na barra superior. */
+    const val AI = "moduboard_module_ai"
+
     /** Preferências próprias do ModuBoard lidas pelo renderizador. */
     const val THEME_MODE = "moduboard_theme_mode"
     const val ACTION_ICONS_ON_ENTER = "moduboard_action_icons_on_enter"
@@ -41,4 +44,6 @@ object ModuModules {
     fun oneHandEnabled(context: Context) = isEnabled(context, ONE_HAND)
 
     fun voiceEnabled(context: Context) = isEnabled(context, VOICE)
+
+    fun aiEnabled(context: Context) = isEnabled(context, AI)
 }

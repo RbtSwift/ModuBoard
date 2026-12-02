@@ -254,6 +254,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (ModuModules.devEnabled(context)) addModuDevToolbarKey()
         if (ModuModules.oneHandEnabled(context)) addModuOneHandToolbarKey()
         if (ModuModules.voiceEnabled(context)) addModuVoiceToolbarKey()
+        if (ModuModules.aiEnabled(context)) addModuAiToolbarKey()
         setModuDevRowVisible(ModuModules.devEnabled(context) && context.prefs().getBoolean(ModuModules.DEV_ROW_VISIBLE, false))
     }
 
@@ -320,6 +321,26 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         button.setOnClickListener {
             helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.onMicTapped(context)
+        }
+        toolbar.addView(button)
+    }
+
+    /**
+     * Ícone ✨ do Assistente de IA: abre o painel sobre as teclas, que lê a seleção
+     * (ou o texto antes do cursor) e aplica o resultado de volta no campo.
+     */
+    private fun addModuAiToolbarKey() {
+        val button = TextView(context).apply {
+            text = "✨"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            gravity = Gravity.CENTER
+            tag = "modu_ai"
+            setTextColor(moduAccent)
+            contentDescription = "Abrir o Assistente de IA"
+            layoutParams = toolbarKeyLayoutParams
+        }
+        button.setOnClickListener {
+            helium314.keyboard.latin.moduboard.ai.ModuAiHost.onAiTapped(context)
         }
         toolbar.addView(button)
     }

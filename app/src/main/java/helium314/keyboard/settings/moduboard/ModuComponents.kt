@@ -60,6 +60,7 @@ import kotlin.math.sin
 enum class ModuGlyph {
     GLOBE, SPELL, BOOK, PALETTE, TOOLBAR, KEYBOARD, BLOCKS, SLIDERS, WRENCH, INFO,
     SEARCH, CHEVRON_RIGHT, CHEVRON_LEFT, MONITOR, SUN, MOON, CHECK, CLOSE, DOWNLOAD, UPLOAD,
+    SPARKLES,
 }
 
 @Composable
@@ -220,6 +221,13 @@ fun ModuGlyphIcon(
                 line(7.6f, 11.4f, 12f, 15.8f)
                 line(16.4f, 11.4f, 12f, 15.8f)
                 line(4.6f, 19.4f, 19.4f, 19.4f)
+            }
+            ModuGlyph.SPARKLES -> {
+                line(9f, 3f, 9f, 13f)
+                line(4f, 8f, 14f, 8f)
+                line(17.5f, 13.5f, 17.5f, 20.5f)
+                line(14f, 17f, 21f, 17f)
+                dot(18.6f, 4.4f, 1.1f)
             }
             ModuGlyph.UPLOAD -> {
                 line(12f, 19.6f, 12f, 8.2f)

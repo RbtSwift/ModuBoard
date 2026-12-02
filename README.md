@@ -234,6 +234,48 @@ atalho para o mesmo cartão.
 manifesto, manifesto ausente, JSON malformado, versão desconhecida, Zip Slip e
 mesclagem sem duplicatas. Versão `0.6.0-phase6` (`versionCode 6`).
 
+## Fase 7 — Assistente de IA (opcional)
+
+Módulo `moduboard_module_ai`, **desligado por padrão**, agnóstico de provedor e
+sem SDK: `ModuAiClient` fala REST direto com `HttpURLConnection` em
+`Dispatchers.IO`, usando `kotlinx.serialization` para montar o corpo e ler a
+resposta.
+
+| Provedor | Protocolo | Endpoint padrão | Modelo padrão |
+| --- | --- | --- | --- |
+| Google Gemini | `generateContent` | `generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` | `gemini-2.5-flash` |
+| OpenAI | OpenAI | `api.openai.com/v1/chat/completions` | `gpt-4o-mini` |
+| Groq | OpenAI | `api.groq.com/openai/v1/chat/completions` | `llama-3.3-70b-versatile` |
+| Customizado / Ollama | OpenAI | endpoint informado pelo usuário | `llama3.1` |
+
+**Configuração** — em **Módulos → Assistente de IA** (quando ligado) aparecem,
+no Design System Adwaita: seletor de provedor, **API Key mascarada**, campo de
+modelo com sugestões rápidas (ex.: `gemini-2.5-flash`, `gpt-4o-mini`,
+`llama-3.3-70b-versatile`), botão **Testar Conexão** com feedback imediato e o
+gerenciador de **Prompts Personalizados** (criar/excluir atalhos como
+*Transformar em commit Git*).
+
+**Painel ✨** — com o módulo ativo, o ícone ✨ entra na barra superior; ao toque
+um painel do tamanho do teclado substitui as teclas, lê `getSelectedText` ou,
+sem seleção, `getTextBeforeCursor`, e mostra os chips *Corrigir Gramática*,
+*Tom Profissional*, *Tom Casual*, *Resumir / Direto*, *Traduzir (PT ↔ EN)* e os
+prompts do usuário. O comando livre abre um teclado compacto dentro do painel
+(a janela do IME não é focável, então um `EditText` ali não receberia texto).
+O resultado tem estado de carregamento, mensagens claras de erro (chave, limite,
+rede) e as ações **Substituir**, **Inserir abaixo** e **Copiar**.
+
+**Segurança** — a chave vive só nas preferências privadas do app. O
+`.modubackup` exporta preferências `moduboard_*`, mas
+`ModuBackupArchive.isExportablePreference` bloqueia qualquer chave com
+`api_key`/`secret`/`token`/`password`, então compartilhar o backup nunca leva a
+sua chave. O tráfego é HTTPS; HTTP em texto claro é liberado apenas para
+`127.0.0.1`, `localhost` e `10.0.2.2` (Ollama local).
+
+**Testes** — `ModuAiClientTest` cobre a montagem e o parsing dos dois protocolos,
+normalização de endpoint, erros HTTP 401/429/400, resposta bloqueada, limpeza de
+cercas de código e a garantia de que a API Key não aparece no `.modubackup`.
+Versão `0.7.0-phase7` (`versionCode 7`).
+
 ## Protótipo de UI
 
 `_ui-prototype/` guarda intacto o protótipo React/Vite (Design System Adwaita,

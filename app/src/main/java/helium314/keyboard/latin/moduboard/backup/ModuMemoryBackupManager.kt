@@ -266,7 +266,8 @@ object ModuMemoryBackupManager {
         val values = LinkedHashMap<String, String>()
         runCatching {
             context.prefs().all.forEach { (key, value) ->
-                if (!key.startsWith("moduboard_")) return@forEach
+                // segredos (API Key de IA etc.) nunca entram no arquivo compartilhado
+                if (!ModuBackupArchive.isExportablePreference(key)) return@forEach
                 when (value) {
                     is Boolean -> values[key] = "b:$value"
                     is Int -> values[key] = "i:$value"
@@ -290,7 +291,7 @@ object ModuMemoryBackupManager {
         val editor = context.prefs().edit()
         var applied = 0
         preferences.values.forEach { (key, encoded) ->
-            if (!key.startsWith("moduboard_")) return@forEach
+            if (!ModuBackupArchive.isExportablePreference(key)) return@forEach
             val separator = encoded.indexOf(':')
             if (separator <= 0) return@forEach
             val value = encoded.substring(separator + 1)

@@ -59,6 +59,19 @@ object ModuBackupArchive {
 
     class InvalidBackupException(message: String) : Exception(message)
 
+    /** Marcadores de preferências que guardam segredos e nunca saem no backup. */
+    private val SENSITIVE_PREF_MARKERS = listOf("api_key", "apikey", "secret", "token", "password")
+
+    /**
+     * Só preferências do ModuBoard e nenhum segredo. Assim a API Key do Assistente de
+     * IA (e qualquer token futuro) fica de fora do `.modubackup` compartilhado.
+     */
+    fun isExportablePreference(key: String): Boolean {
+        if (!key.startsWith("moduboard_")) return false
+        val lower = key.lowercase()
+        return SENSITIVE_PREF_MARKERS.none { lower.contains(it) }
+    }
+
     private val json = Json {
         prettyPrint = true
         ignoreUnknownKeys = true
