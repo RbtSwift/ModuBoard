@@ -253,6 +253,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
         if (ModuModules.devEnabled(context)) addModuDevToolbarKey()
         if (ModuModules.oneHandEnabled(context)) addModuOneHandToolbarKey()
+        if (ModuModules.voiceEnabled(context)) addModuVoiceToolbarKey()
         setModuDevRowVisible(ModuModules.devEnabled(context) && context.prefs().getBoolean(ModuModules.DEV_ROW_VISIBLE, false))
     }
 
@@ -302,6 +303,26 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val repeatable: Boolean = false,
         val action: () -> Unit,
     )
+
+    /**
+     * Microfone do ditado offline: abre o painel de voz sobre o teclado (permissão,
+     * modelo baixado e captura são tratados pelo `ModuVoiceHost`).
+     */
+    private fun addModuVoiceToolbarKey() {
+        val button = TextView(context).apply {
+            text = "🎤"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            gravity = Gravity.CENTER
+            tag = "modu_voice"
+            setTextColor(moduAccent)
+            contentDescription = "Ditar com a voz offline (Whisper)"
+            layoutParams = toolbarKeyLayoutParams
+        }
+        button.setOnClickListener {
+            helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.onMicTapped(context)
+        }
+        toolbar.addView(button)
+    }
 
     private fun addModuOneHandToolbarKey() {
         val inactiveColor = Settings.getValues().mColors.get(ColorType.TOOL_BAR_KEY)

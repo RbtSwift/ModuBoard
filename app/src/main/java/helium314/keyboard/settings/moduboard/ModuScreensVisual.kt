@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,11 +34,15 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.moduboard.ModuCorners
+import helium314.keyboard.latin.moduboard.voice.ModuVoice
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.defaultToolbarPref
 import helium314.keyboard.latin.utils.prefs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /* ------------------------------------------- Aparência ---------------------------------------- */
 
@@ -348,7 +354,7 @@ fun ModuModulesScreen(onBack: () -> Unit) {
                                 "onehand" -> ModuGlyph.BLOCKS
                                 "gestures" -> ModuGlyph.KEYBOARD
                                 "diagonal_gestures" -> ModuGlyph.KEYBOARD
-                                "offline_voice" -> ModuGlyph.GLOBE
+                                "voice" -> ModuGlyph.GLOBE
                                 else -> ModuGlyph.TOOLBAR
                             },
                         )
@@ -408,6 +414,11 @@ fun ModuModulesScreen(onBack: () -> Unit) {
             }
         }
 
+        // Controles da voz offline: só aparecem com o módulo ligado
+        if (remember(tick) { prefs.getBoolean(ModuPrefKeys.module("voice"), false) }) {
+            ModuVoiceGroup(tick = tick, onChanged = { tick++ })
+        }
+
         ModuGroup(title = "Estado") {
             ModuActionRow(
                 title = "$active de ${MODU_MODULES.size} módulos ativos",
@@ -419,7 +430,7 @@ fun ModuModulesScreen(onBack: () -> Unit) {
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ModuNote("Ativos nesta versão: _calc (pílula de resultado), _dev (fileira Esc/Tab/Ctrl/Alt/setas/símbolos), _onehand (one-handed com escala ampliada) e _gestures (cantos com números, símbolos e atalhos). As chaves _offline_voice e _modudock_sync ficam prontas para as próximas fases.")
+            ModuNote("Ativos nesta versão: _calc (pílula de resultado), _dev (fileira Esc/Tab/Ctrl/Alt/setas/símbolos), _onehand (one-handed com escala ampliada), _gestures (cantos com números, símbolos e atalhos) e _voice (ditado local com Whisper a partir do microfone da barra superior).")
         }
     }
 }
@@ -448,6 +459,98 @@ private fun ModuGesturePreview(letter: String, hints: Boolean, corners: List<Str
             Text(corners[1], Modifier.align(Alignment.TopEnd).padding(10.dp), color = soft, fontSize = 11.sp)
             Text(corners[2], Modifier.align(Alignment.BottomStart).padding(10.dp), color = soft, fontSize = 11.sp)
             Text(corners[3], Modifier.align(Alignment.BottomEnd).padding(10.dp), color = soft, fontSize = 11.sp)
+        }
+    }
+}
+
+/**
+ * Controles do modelo Whisper: seletor Rápido/Equilibrado, status do download com
+ * barra de progresso real, idioma padrão e baixar/excluir. Nada fica embutido no APK.
+ */
+@Composable
+private fun ModuVoiceGroup(tick: Int, onChanged: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val c = moduColors()
+    var modelId by remember(tick) { mutableStateOf(ModuVoice.selectedModelId(ctx)) }
+    var downloading by remember { mutableStateOf<String?>(null) }
+    var progress by remember { mutableStateOf(0) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    ModuGroup(title = "Voz Offline (Whisper)") {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Modelo local", fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModuVoice.MODELS.forEach { model ->
+                    ModuPillButton(
+                        text = "${model.title} · ${model.approxMb} MB",
+                        filled = model.id == modelId,
+                        onClick = {
+                            if (downloading == null) {
+                                ModuVoice.setSelectedModel(ctx, model.id)
+                                modelId = model.id
+                                message = null
+                            }
+                        },
+                    )
+                }
+            }
+            val model = ModuVoice.modelById(modelId)
+            val downloaded = ModuVoice.isDownloaded(ctx, model)
+            Text(model.hint, color = c.accentText, fontSize = 12.sp)
+            Text(
+                if (downloaded) "Baixado: filesDir/whisper/${model.fileName}" else "Ainda não baixado",
+                fontSize = 12.sp,
+            )
+            if (downloading == model.id) {
+                LinearProgressIndicator(
+                    progress = { progress / 100f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text("Baixando… $progress%", fontSize = 12.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!downloaded) {
+                    ModuPillButton(
+                        text = "Baixar ${model.approxMb} MB",
+                        filled = true,
+                        onClick = {
+                            if (downloading != null) return@ModuPillButton
+                            downloading = model.id
+                            progress = 0
+                            message = null
+                            scope.launch {
+                                val result = ModuVoice.download(ctx, model) { percent, _ ->
+                                    withContext(Dispatchers.Main) { progress = percent }
+                                }
+                                result.fold(
+                                    onSuccess = { message = "Modelo pronto para uso" },
+                                    onFailure = { message = "Falha no download: ${it.message ?: "erro"}" },
+                                )
+                                downloading = null
+                                onChanged()
+                            }
+                        },
+                    )
+                } else {
+                    ModuPillButton(
+                        text = "Excluir modelo",
+                        filled = false,
+                        onClick = {
+                            ModuVoice.delete(ctx, model)
+                            message = "Modelo removido"
+                            onChanged()
+                        },
+                    )
+                }
+            }
+            message?.let { Text(it, color = c.accentText, fontSize = 12.sp) }
+            Text("Idioma padrão: Português (pt)", fontWeight = FontWeight.SemiBold)
+            Text(
+                "A transcrição roda inteira no aparelho com whisper.cpp (16 kHz mono). O modelo só é baixado por HTTPS do repositório oficial quando você pedir.",
+                color = c.accentText,
+                fontSize = 12.sp,
+            )
         }
     }
 }

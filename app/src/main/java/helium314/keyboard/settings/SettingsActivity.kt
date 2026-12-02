@@ -88,6 +88,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
         settingsContainer = SettingsContainer(this)
 
         val spellchecker = intent?.getBooleanExtra("spellchecker", false) ?: false
+        val moduStartScreen = intent?.getStringExtra(EXTRA_MODUBOARD_SCREEN)
 
         val cv = ComposeView(context = this)
         setContentView(cv)
@@ -122,7 +123,10 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                             }
                         }
                     else {
-                        SettingsNavHost(onClickBack = { this.finish() })
+                        SettingsNavHost(
+                            onClickBack = { this.finish() },
+                            startDestination = moduStartScreen,
+                        )
                         if (showWelcomeWizard) {
                             helium314.keyboard.settings.moduboard.ModuOnboarding(onDone = { showWelcomeWizard = false })
                         } else if (crashReports.isNotEmpty()) {
@@ -239,6 +243,10 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
 
         var forceNight: Boolean? = null
         var forceTheme: String? = null
+
+        /** Abre as configurações direto numa subtela (ex.: Módulos, para baixar o modelo de voz). */
+        const val EXTRA_MODUBOARD_SCREEN = "moduboard_screen"
+        const val MODUBOARD_SCREEN_MODULES = "moduboard/modules"
     }
 
     override fun onSharedPreferenceChanged(prefereces: SharedPreferences?, key: String?) {

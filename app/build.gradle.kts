@@ -25,8 +25,8 @@ android {
         applicationId = "com.rbtswift.moduboard"
         minSdk = 21
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.4.0-phase4"
+        versionCode = 5
+        versionName = "0.5.0-phase5"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
@@ -107,8 +107,8 @@ android {
     }
 
     externalNativeBuild {
-        ndkBuild {
-            path = File("src/main/jni/Android.mk")
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
         }
     }
     ndkVersion = "28.0.13004108"

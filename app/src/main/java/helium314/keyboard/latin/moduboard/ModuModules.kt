@@ -23,9 +23,8 @@ object ModuModules {
     /** Gestos diagonais / cantos nas teclas. */
     const val GESTURES = "moduboard_module_gestures"
 
-    /** Reservados para as próximas fases. */
-    const val OFFLINE_VOICE = "moduboard_module_offline_voice"
-    const val MODUDOCK_SYNC = "moduboard_module_modudock_sync"
+    /** Voz Offline Local (Whisper) com microfone na barra superior. */
+    const val VOICE = "moduboard_module_voice"
 
     /** Preferências próprias do ModuBoard lidas pelo renderizador. */
     const val THEME_MODE = "moduboard_theme_mode"
@@ -40,4 +39,6 @@ object ModuModules {
     fun devEnabled(context: Context) = isEnabled(context, DEV)
 
     fun oneHandEnabled(context: Context) = isEnabled(context, ONE_HAND)
+
+    fun voiceEnabled(context: Context) = isEnabled(context, VOICE)
 }

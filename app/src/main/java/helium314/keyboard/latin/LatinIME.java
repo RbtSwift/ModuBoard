@@ -549,6 +549,7 @@ public class LatinIME extends InputMethodService implements
     public void onCreate() {
         mSettings.startListener();
         helium314.keyboard.latin.moduboard.ModuBoardBridge.INSTANCE.attach(this);
+        helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.INSTANCE.attach(this);
         KeyboardIconsSet.Companion.getInstance().loadIcons(this);
         mRichImm = RichInputMethodManager.getInstance();
         AudioAndHapticFeedbackManager.init(this);
@@ -707,6 +708,8 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onDestroy() {
         helium314.keyboard.latin.moduboard.ModuBoardBridge.INSTANCE.detach();
+        helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.INSTANCE.detach();
+        helium314.keyboard.latin.moduboard.voice.ModuWhisperEngine.INSTANCE.release();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
@@ -768,6 +771,11 @@ public class LatinIME extends InputMethodService implements
     public View onCreateInputView() {
         StatsUtils.onCreateInputView();
         return mKeyboardSwitcher.onCreateInputView(KtxKt.getDisplayContext(this), mIsHardwareAcceleratedDrawingEnabled);
+    }
+
+    /** View raiz do teclado (usada pelo painel de voz para substituir a área das teclas). */
+    public View getModuInputView() {
+        return mInputView;
     }
 
     @Override

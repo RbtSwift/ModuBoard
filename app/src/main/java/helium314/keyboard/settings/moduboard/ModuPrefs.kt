@@ -110,7 +110,7 @@ fun writePref(context: Context, key: String, block: android.content.SharedPrefer
     (context.getActivity() as? SettingsActivity)?.prefChanged()
 }
 
-/** Catálogo dos 6 módulos do ModuBoard (flags prontas para as Fases 3–5). */
+/** Catálogo dos 5 módulos reais do ModuBoard. */
 data class ModuModuleMeta(
     val key: String,
     val title: String,
@@ -144,16 +144,10 @@ val MODU_MODULES = listOf(
         accent = 0xFFFF6EA0,
     ),
     ModuModuleMeta(
-        key = "offline_voice",
+        key = "voice",
         title = "Voz Offline (Whisper)",
-        description = "Transcrição local pelo microfone, sem depender de nuvem.",
+        description = "Ditado local pelo microfone da barra superior, com modelo baixado sob demanda — nada sai do aparelho.",
         accent = 0xFF6366F1,
-    ),
-    ModuModuleMeta(
-        key = "modudock_sync",
-        title = "Ponte ModuDock PC Sync",
-        description = "Sincroniza a área de transferência com o PC e cola textos enviados por ele.",
-        accent = 0xFFD93870,
     ),
 )
 
@@ -174,6 +168,12 @@ fun applyModuleEffects(context: Context, moduleKey: String, enabled: Boolean) {
         // dicas e detecção são lidas do motor: recarrega para refletir na hora
         "gestures" -> runCatching {
             helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload()
+        }
+        // a barra superior recria o botão de microfone ao recarregar o tema
+        "voice" -> runCatching {
+            helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload()
+            helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.closePanel()
+            if (!enabled) helium314.keyboard.latin.moduboard.voice.ModuWhisperEngine.release()
         }
     }
 }

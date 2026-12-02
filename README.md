@@ -160,6 +160,43 @@ Com o módulo ligado, a subtela **Módulos** mostra o grupo “Gestos Diagonais�
 os botões *Curto / Padrão / Longo*, o switch “Mostrar dicas nos cantos” e uma
 prévia de tecla com os quatro cantos. Tudo recarrega o teclado na hora.
 
+## Fase 5 — voz offline local (Whisper)
+
+O módulo `_voice` (`moduboard_module_voice`, desligado por padrão) dita em
+português sem sair do aparelho. A lista de módulos foi limpa: o card *Ponte
+ModuDock (PC Sync)* e a chave `moduboard_module_modudock_sync` saíram, e o
+contador da tela inicial agora reflete exatamente os 5 módulos reais
+(`_calc`, `_dev`, `_onehand`, `_gestures`, `_voice`) — sem itens “em breve”.
+
+**Modelo sob demanda** — nenhum `.bin` entra no APK. `ModuVoice` baixa
+`ggml-tiny-q5_1.bin` (~32 MB, *Rápido*) ou `ggml-base-q5_1.bin` (~60 MB,
+*Equilibrado*) por HTTPS do repositório oficial do whisper.cpp no Hugging
+Face para `filesDir/whisper/`, com barra de progresso real, retomada por
+`Range` (arquivo `.part`) e botão *Excluir modelo*. A subtela **Módulos**
+mostra os controles inline quando o módulo está ativo, com idioma padrão
+`Português (pt)`.
+
+**Pipeline nativo** — o build nativo migrou de `ndk-build` para CMake
+(`app/src/main/cpp/CMakeLists.txt`), que compila o `libjni_latinime.so`
+(dicionários, a partir de `app/src/main/jni`) e o `libmoduwhisper.so` com
+whisper.cpp 1.9.6 vendorizado (só CPU, `ggml` estático, NDK 28). A ponte
+`ModuWhisper` expõe `initContext` / `transcribePcm` / `releaseContext`; o
+contexto é carregado em `Dispatchers.IO` na primeira transcrição e reusado
+enquanto o teclado está aberto.
+
+**Captura e painel** — o microfone da barra superior chama `ModuVoiceHost`.
+Sem permissão, um trampolim transparente (`ModuVoicePermissionActivity`) pede
+`RECORD_AUDIO`; sem modelo, o painel avisa e leva direto à configuração de
+download. Com tudo pronto, um painel compacto Adwaita (destaque `#FF6EA0`)
+substitui a área das teclas com tempo decorrido, visualizador de nível RMS
+e **Cancelar** / **Concluir**. A gravação usa `AudioRecord` em 16 kHz mono
+PCM 16 bits, convertido para `FloatArray` em `[-1, 1]`; a transcrição roda no
+`whisper.cpp` e o texto entra por `InputConnection.commitText` com
+espaçamento inteligente e limpeza de marcações (`[MÚSICA]`, `(risos)`).
+
+**Testes** — `ModuSpeechTest` cobre PCM→Float, RMS, limpeza do texto e
+formatação do tempo. Versão `0.5.0-phase5` (`versionCode 5`).
+
 ## Protótipo de UI
 
 `_ui-prototype/` guarda intacto o protótipo React/Vite (Design System Adwaita,
