@@ -103,6 +103,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
+        // ModuBoard: o campo de comando do Slot Superior captura a digitação do próprio teclado
+        if (helium314.keyboard.moduboard.ModuAiSlot.handleCodeInput(primaryCode)) return
         when (primaryCode) {
             KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()
             KeyCode.TOGGLE_INCOGNITO_MODE -> {
@@ -424,11 +426,6 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
 
     /** actual Android metaState like in KeyEvent */
     private var metaState = 0
-        set(value) {
-            field = value
-            currentMetaState = value
-            moduMetaListener?.invoke(value)
-        }
 
     /** keeps track of the state of meta keys by (HeliBoard) KeyCodes */
     private val metaPressStates = SparseArray<MetaPressState>(4)
@@ -512,14 +509,6 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     companion object {
-        /** ModuBoard: espelho do metaState para o realce de Ctrl/Alt na fileira Dev. */
-        @JvmStatic
-        var currentMetaState: Int = 0
-            private set
-
-        @JvmStatic
-        var moduMetaListener: ((Int) -> Unit)? = null
-
         private enum class MetaPressState {
             UNSET, // default state, not active
             SET, // enabled without onPressKey (e.g. in popup)

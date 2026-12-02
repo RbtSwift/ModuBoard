@@ -39,13 +39,17 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.BackButton
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.ExecutorUtils
+import helium314.keyboard.latin.utils.GestureDataGatheringSettings
 import helium314.keyboard.latin.utils.IntentUtils
+import helium314.keyboard.latin.utils.JniUtils
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.UncachedInputMethodManagerUtils
 import helium314.keyboard.latin.utils.cleanUnusedMainDicts
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.NewDictionaryDialog
+import helium314.keyboard.settings.screens.gesturedata.END_DATE_EPOCH_MILLIS
+import helium314.keyboard.settings.screens.gesturedata.TWO_WEEKS_IN_MILLIS
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.BufferedOutputStream
 import java.io.File
@@ -84,24 +88,15 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
         settingsContainer = SettingsContainer(this)
 
         val spellchecker = intent?.getBooleanExtra("spellchecker", false) ?: false
-        val moduStartScreen = intent?.getStringExtra(EXTRA_MODUBOARD_SCREEN)
 
         val cv = ComposeView(context = this)
         setContentView(cv)
         cv.setContent {
-            // Toda a UI de configurações usa o design system do ModuBoard (Adwaita + #FF6EA0)
-            helium314.keyboard.settings.moduboard.ModuTheme(
-                dark = helium314.keyboard.settings.moduboard.moduThemeDark()
-            ) {
+            Theme {
                 Surface {
                     val dictUri by dictUriFlow.collectAsState()
                     val crashReports by crashReportFiles.collectAsState()
                     val crashFilePicker = filePicker { saveCrashReports(it) }
-                    var showWelcomeWizard by rememberSaveable {
-                        mutableStateOf(
-                            helium314.keyboard.settings.moduboard.shouldShowModuOnboarding(this, imm)
-                        )
-                    }
                     if (spellchecker)
                         Scaffold(contentWindowInsets = WindowInsets.safeDrawing) { innerPadding ->
                             Column(Modifier.padding(innerPadding)) {
@@ -119,29 +114,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                             }
                         }
                     else {
-                        SettingsNavHost(
-                            onClickBack = { this.finish() },
-                            startDestination = moduStartScreen,
-                        )
-                        if (showWelcomeWizard) {
-                            helium314.keyboard.settings.moduboard.ModuOnboarding(onDone = { showWelcomeWizard = false })
-                        } else if (crashReports.isNotEmpty()) {
-                            val ctx = LocalContext.current
-                            ConfirmationDialog(
-                                cancelButtonText = "ignore",
-                                onDismissRequest = { crashReportFiles.value = emptyList() },
-                                neutralButtonText = "delete",
-                                onNeutral = { crashReports.forEach { it.delete() }; crashReportFiles.value = emptyList() },
-                                confirmButtonText = "get",
-                                onConfirmed = {
-                                    val intent = IntentUtils.getResolvableTypeIntent(ctx, "application/zip")
-                                        .setAction(Intent.ACTION_CREATE_DOCUMENT)
-                                        .putExtra(Intent.EXTRA_TITLE, "crash_reports.zip")
-                                    crashFilePicker.launch(intent)
-                                },
-                                content = { Text("Crash report files found") },
-                            )
-                        }
+                        SettingsNavHost(onClickBack = { this.finish() })
                     }
                     if (dictUri != null) {
                         NewDictionaryDialog(
@@ -237,10 +210,6 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
 
         var forceNight: Boolean? = null
         var forceTheme: String? = null
-
-        /** Abre as configurações direto numa subtela (ex.: Módulos, para baixar o modelo de voz). */
-        const val EXTRA_MODUBOARD_SCREEN = "moduboard_screen"
-        const val MODUBOARD_SCREEN_MODULES = "moduboard/modules"
     }
 
     override fun onSharedPreferenceChanged(prefereces: SharedPreferences?, key: String?) {

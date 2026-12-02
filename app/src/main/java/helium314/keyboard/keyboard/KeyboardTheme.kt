@@ -133,23 +133,15 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
         @JvmStatic
         fun getColorsForCurrentTheme(context: Context): Colors {
             val prefs = context.prefs()
-            // ModuBoard: o modo Claro/Escuro escolhido nas configurações manda no teclado real
-            val moduThemeMode = prefs.getString(helium314.keyboard.latin.moduboard.ModuModules.THEME_MODE, "system")
             val isNight = SettingsActivity.forceNight
-                ?: when (moduThemeMode) {
-                    "light" -> false
-                    "dark" -> true
-                    else -> ResourceUtils.isNight(context.resources) && prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
-                }
+                ?: (ResourceUtils.isNight(context.resources) && prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT))
             val themeName = SettingsActivity.forceTheme ?: if (isNight)
                 prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT)
             else
                 prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
             val themeStyle = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)
 
-            val colors = getThemeColors(themeName!!, themeStyle!!, context, prefs, isNight)
-            // ModuBoard (Fase 8): o tema ativo redefine paleta, forma das teclas e gradiente
-            return helium314.keyboard.latin.moduboard.theme.ModuThemeEngine.wrap(context, colors)
+            return getThemeColors(themeName!!, themeStyle!!, context, prefs, isNight)
         }
 
         private fun getThemeColors(themeName: String, themeStyle: String, context: Context, prefs: SharedPreferences, isNight: Boolean): Colors {

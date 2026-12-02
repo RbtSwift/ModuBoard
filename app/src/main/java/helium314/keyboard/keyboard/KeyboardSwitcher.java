@@ -647,15 +647,6 @@ public final class KeyboardSwitcher {
             if (DEBUG_ACTION) {
                 Log.d(TAG, "setEmojiKeyboard");
             }
-            // ModuBoard: painel nativo alimentado pelo índice offline do Emojibase
-            if (helium314.keyboard.latin.moduboard.emoji.ModuEmojiHost.INSTANCE.open()) {
-                mMainKeyboardFrame.setVisibility(View.VISIBLE);
-                mEmojiPalettesView.setVisibility(View.GONE);
-                mEmojiTabStripView.setVisibility(View.GONE);
-                mSuggestionStripView.setVisibility(View.GONE);
-                mClipboardHistoryView.setVisibility(View.GONE);
-                return;
-            }
             mMainKeyboardFrame.setVisibility(View.VISIBLE);
             // The visibility of {@link #mKeyboardView} must be aligned with {@link #MainKeyboardFrame}.
             // @see #getVisibleKeyboardView() and

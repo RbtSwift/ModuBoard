@@ -137,7 +137,8 @@ object KeyCode {
     // Code value representing the code is not specified. This is "old", and treated different than UNSPECIFIED.
     // A main difference is that such a NOT_SPECIFIED code results in the key being disabled (see Key.mEnabled).
     // Used for Key.Spacer and Key.OptionalAttributes and as dummy KeyCode in some places
-    const val NOT_SPECIFIED =             -10008
+        const val NOT_SPECIFIED =            -10008
+    const val TOGGLE_AI_SLOT =            -10009 // ModuBoard: abre/fecha o Slot Superior de IA
     const val CLIPBOARD_COPY_ALL =        -10009
     const val PAGE_UP =                   -10010
     const val PAGE_DOWN =                 -10011

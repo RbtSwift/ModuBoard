@@ -10,16 +10,12 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.graphics.Color
-import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.GestureDetector
-import android.view.Gravity
-import android.view.KeyEvent
-import android.widget.HorizontalScrollView
 import android.view.GestureDetector.SimpleOnGestureListener
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -28,11 +24,9 @@ import android.view.View.OnLongClickListener
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
 import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
-import androidx.core.content.edit
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import helium314.keyboard.event.HapticEvent
@@ -48,11 +42,6 @@ import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.define.DebugFlags
-import helium314.keyboard.latin.moduboard.ModuBoardBridge
-import helium314.keyboard.latin.moduboard.ModuCalc
-import helium314.keyboard.latin.moduboard.ModuModules
-import helium314.keyboard.latin.moduboard.ModuOneHand
-import helium314.keyboard.latin.moduboard.ModuOneHandState
 import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -136,27 +125,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
 
-    // ---- ModuBoard (Fase 3): pílula da calculadora e camada Dev ----
-    // Fase 8: accent vem do tema ativo (pílula da calculadora, Ctrl/Alt, mic e ✨)
-    private val moduAccent = helium314.keyboard.latin.moduboard.theme.ModuThemeEngine.accent(context)
-    private val moduCalcPill = TextView(context).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        setTextColor(moduAccent)
-        gravity = Gravity.CENTER
-        setPadding(18.dpToPx(resources), 0, 18.dpToPx(resources), 0)
-        background = GradientDrawable().apply {
-            cornerRadius = 16.dpToPx(resources).toFloat()
-            setColor((moduAccent and 0x00FFFFFF) or 0x22000000)
-            setStroke(1.dpToPx(resources), (moduAccent and 0x00FFFFFF) or 0x55000000)
-        }
-        visibility = View.GONE
-    }
-    private var moduDevRow: HorizontalScrollView? = null
-    private var moduDevVisible = false
-    private var moduInsertIndex = 0
-    private var moduCtrlView: TextView? = null
-    private var moduAltView: TextView? = null
-
     private val toolbarKeyLayoutParams = LinearLayout.LayoutParams(
         resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width),
         LinearLayout.LayoutParams.MATCH_PARENT
@@ -209,277 +177,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
 
         updateKeys()
-        setupModuBoardViews()
-    }
-
-    // ---- ModuBoard: montagem das views dos módulos ----
-
-    private fun setupModuBoardViews() {
-        val devRow = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            visibility = View.GONE
-        }
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        row.setBackgroundColor(Settings.getValues().mColors.get(ColorType.STRIP_BACKGROUND))
-        for (spec in moduDevKeySpecs()) {
-            val key = TextView(context).apply {
-                text = spec.label
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (spec.label.length > 1) 12.5f else 15f)
-                setTextColor(Settings.getValues().mColors.get(ColorType.KEY_TEXT))
-                gravity = Gravity.CENTER
-                setPadding(12.dpToPx(resources), 0, 12.dpToPx(resources), 0)
-            }
-            if (spec.repeatable) setupModuRepeatable(key, spec.action)
-            else key.setOnClickListener { spec.action() }
-            when (spec.label) {
-                "Ctrl" -> moduCtrlView = key
-                "Alt" -> moduAltView = key
-            }
-            row.addView(key, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
-        }
-        devRow.addView(row)
-        val lp = RelativeLayout.LayoutParams(
-            RelativeLayout.LayoutParams.MATCH_PARENT,
-            resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_height),
-        )
-        lp.addRule(RelativeLayout.ALIGN_TOP, R.id.suggestions_strip)
-        lp.addRule(RelativeLayout.ALIGN_BOTTOM, R.id.suggestions_strip)
-        addView(devRow, lp)
-        moduDevRow = devRow
-
-        // realce de Ctrl/Alt segue o metaState real do motor (pode ser mudado pelo teclado principal)
-        ModuBoardBridge.onEngineMetaChanged = { updateModuModifierViews() }
-        updateModuModifierViews()
-
-        // a ordem de chamada é a ordem no início da barra: 🎤 ✨ Dev 1M
-        if (ModuModules.voiceEnabled(context)) addModuVoiceToolbarKey()
-        if (ModuModules.aiEnabled(context)) addModuAiToolbarKey()
-        if (ModuModules.devEnabled(context)) addModuDevToolbarKey()
-        if (ModuModules.oneHandEnabled(context)) addModuOneHandToolbarKey()
-        setModuDevRowVisible(ModuModules.devEnabled(context) && context.prefs().getBoolean(ModuModules.DEV_ROW_VISIBLE, false))
-    }
-
-    /** Realce Accent quando o modificador está armado no motor. */
-    private fun updateModuModifierViews() {
-        val meta = ModuBoardBridge.engineMeta
-        moduCtrlView?.let { styleModuModifier(it, meta and KeyEvent.META_CTRL_MASK != 0) }
-        moduAltView?.let { styleModuModifier(it, meta and KeyEvent.META_ALT_MASK != 0) }
-    }
-
-    private fun styleModuModifier(view: TextView, active: Boolean) {
-        view.setTextColor(
-            if (active) moduAccent else Settings.getValues().mColors.get(ColorType.KEY_TEXT)
-        )
-        view.background = if (active) GradientDrawable().apply {
-            cornerRadius = 10.dpToPx(resources).toFloat()
-            setColor((moduAccent and 0x00FFFFFF) or 0x33000000)
-            setStroke(1.dpToPx(resources), (moduAccent and 0x00FFFFFF) or 0x88000000.toInt())
-        } else null
-    }
-
-    /** Repetição estilo CodeBoard: mantém pressionado e a tecla dispara em série. */
-    @SuppressLint("ClickableViewAccessibility")
-    private fun setupModuRepeatable(view: View, action: () -> Unit) {
-        val repeat = object : Runnable {
-            override fun run() {
-                if (!view.isPressed) return
-                action()
-                view.postDelayed(this, 60L)
-            }
-        }
-        view.setOnClickListener { action() }
-        view.setOnLongClickListener {
-            view.postDelayed(repeat, 60L)
-            true
-        }
-        view.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
-                view.removeCallbacks(repeat)
-            }
-            false
-        }
-    }
-
-    private data class ModuDevKeySpec(
-        val label: String,
-        val repeatable: Boolean = false,
-        val action: () -> Unit,
-    )
-
-    /**
-     * Insere uma tecla do ModuBoard no começo da barra: o HeliBoard já tem várias teclas
-     * próprias e, anexadas no fim, as do módulo ficavam escondidas atrás do scroll.
-     */
-    private fun addModuToolbarKey(view: View) {
-        val index = moduInsertIndex.coerceAtMost(toolbar.childCount)
-        toolbar.addView(view, index)
-        moduInsertIndex++
-    }
-
-    /** Ícone tingido com o accent do tema (emoji colorido ignora a paleta). */
-    private fun moduIconButton(drawableRes: Int, tag: String, description: String): ImageButton =
-        ImageButton(context).apply {
-            setImageResource(drawableRes)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            val pad = 10.dpToPx(resources)
-            setPadding(pad, pad, pad, pad)
-            background = null
-            imageTintList = ColorStateList.valueOf(moduAccent)
-            this.tag = tag
-            contentDescription = description
-            layoutParams = toolbarKeyLayoutParams
-        }
-
-    /**
-     * Microfone do ditado offline: abre o painel de voz sobre o teclado (permissão,
-     * modelo baixado e captura são tratados pelo `ModuVoiceHost`).
-     */
-    private fun addModuVoiceToolbarKey() {
-        val button = moduIconButton(
-            R.drawable.ic_modu_mic,
-            "modu_voice",
-            "Ditar com a voz offline (Whisper)",
-        )
-        button.setOnClickListener {
-            helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.onMicTapped(context)
-        }
-        addModuToolbarKey(button)
-    }
-
-    /**
-     * Ícone do Assistente de IA: abre o painel sobre as teclas, que lê a seleção
-     * (ou o texto antes do cursor) e aplica o resultado de volta no campo.
-     */
-    private fun addModuAiToolbarKey() {
-        val button = moduIconButton(
-            R.drawable.ic_modu_sparkle,
-            "modu_ai",
-            "Abrir o Assistente de IA",
-        )
-        button.setOnClickListener {
-            helium314.keyboard.latin.moduboard.ai.ModuAiHost.onAiTapped(context)
-        }
-        addModuToolbarKey(button)
-    }
-
-    private fun addModuOneHandToolbarKey() {
-        val inactiveColor = Settings.getValues().mColors.get(ColorType.TOOL_BAR_KEY)
-        val button = TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            gravity = Gravity.CENTER
-            tag = "modu_onehand"
-            layoutParams = toolbarKeyLayoutParams
-        }
-        fun refresh(state: ModuOneHandState = ModuOneHand.currentState(context)) {
-            button.text = when (state) {
-                ModuOneHandState.OFF -> "1M"
-                ModuOneHandState.LEFT -> "⇤"
-                ModuOneHandState.RIGHT -> "⇥"
-            }
-            button.setTextColor(if (state == ModuOneHandState.OFF) inactiveColor else moduAccent)
-            button.alpha = if (state == ModuOneHandState.OFF) 0.6f else 1f
-            button.contentDescription = when (state) {
-                ModuOneHandState.OFF -> "Ativar modo uma mão"
-                ModuOneHandState.LEFT -> "Modo uma mão à esquerda (toque para a direita)"
-                ModuOneHandState.RIGHT -> "Modo uma mão à direita (toque para desligar)"
-            }
-        }
-        button.setOnClickListener { refresh(ModuOneHand.cycle(context)) }
-        refresh()
-        addModuToolbarKey(button)
-    }
-
-    /**
-     * Fileira Dev. Esc/Tab/setas/Ctrl/Alt passam por `sendCode`, o mesmo caminho das
-     * teclas físicas do teclado, para que os modificadores sticky e o envio de
-     * `KeyEvent` (com `KeyCharacterMap.VIRTUAL_KEYBOARD`) venham do motor — padrão do
-     * Hacker's Keyboard. Os símbolos entram por `commitText`, como no CodeBoard.
-     */
-    private fun moduDevKeySpecs(): List<ModuDevKeySpec> = listOf(
-        // a fileira cobre a barra onde vive o botão "Dev": sem esta tecla o usuário
-        // ficava preso na fileira até reiniciar o teclado
-        ModuDevKeySpec("✕") {
-            setModuDevRowVisible(false)
-            context.prefs().edit { putBoolean(ModuModules.DEV_ROW_VISIBLE, false) }
-        },
-        ModuDevKeySpec("Esc") { ModuBoardBridge.sendCode(KeyCode.ESCAPE) },
-        ModuDevKeySpec("Tab", repeatable = true) { ModuBoardBridge.sendCode(KeyCode.TAB) },
-        ModuDevKeySpec("Ctrl") { ModuBoardBridge.sendCode(KeyCode.CTRL) },
-        ModuDevKeySpec("Alt") { ModuBoardBridge.sendCode(KeyCode.ALT) },
-        ModuDevKeySpec("←", repeatable = true) { ModuBoardBridge.sendCode(KeyCode.ARROW_LEFT) },
-        ModuDevKeySpec("↓", repeatable = true) { ModuBoardBridge.sendCode(KeyCode.ARROW_DOWN) },
-        ModuDevKeySpec("↑", repeatable = true) { ModuBoardBridge.sendCode(KeyCode.ARROW_UP) },
-        ModuDevKeySpec("→", repeatable = true) { ModuBoardBridge.sendCode(KeyCode.ARROW_RIGHT) },
-        ModuDevKeySpec("{") { ModuBoardBridge.commit("{") },
-        ModuDevKeySpec("}") { ModuBoardBridge.commit("}") },
-        ModuDevKeySpec("(") { ModuBoardBridge.commit("(") },
-        ModuDevKeySpec(")") { ModuBoardBridge.commit(")") },
-        ModuDevKeySpec("[") { ModuBoardBridge.commit("[") },
-        ModuDevKeySpec("]") { ModuBoardBridge.commit("]") },
-        ModuDevKeySpec("<") { ModuBoardBridge.commit("<") },
-        ModuDevKeySpec(">") { ModuBoardBridge.commit(">") },
-        ModuDevKeySpec(";") { ModuBoardBridge.commit(";") },
-        ModuDevKeySpec(":") { ModuBoardBridge.commit(":") },
-        ModuDevKeySpec("|") { ModuBoardBridge.commit("|") },
-        ModuDevKeySpec("~") { ModuBoardBridge.commit("~") },
-        ModuDevKeySpec("/") { ModuBoardBridge.commit("/") },
-        ModuDevKeySpec("\\") { ModuBoardBridge.commit("\\") },
-        ModuDevKeySpec("=") { ModuBoardBridge.commit("=") },
-        ModuDevKeySpec("+") { ModuBoardBridge.commit("+") },
-        ModuDevKeySpec("-") { ModuBoardBridge.commit("-") },
-        ModuDevKeySpec("*") { ModuBoardBridge.commit("*") },
-        ModuDevKeySpec("&") { ModuBoardBridge.commit("&") },
-        ModuDevKeySpec("#") { ModuBoardBridge.commit("#") },
-    )
-
-    private fun addModuDevToolbarKey() {
-        val inactiveColor = Settings.getValues().mColors.get(ColorType.TOOL_BAR_KEY)
-        val button = TextView(context).apply {
-            text = "Dev"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
-            gravity = Gravity.CENTER
-            tag = "modu_dev"
-            layoutParams = toolbarKeyLayoutParams
-        }
-        fun refresh(visible: Boolean) {
-            button.setTextColor(if (visible) moduAccent else inactiveColor)
-            button.alpha = if (visible) 1f else 0.7f
-        }
-        refresh(moduDevVisible)
-        button.setOnClickListener {
-            val next = !moduDevVisible
-            setModuDevRowVisible(next)
-            refresh(next)
-            context.prefs().edit { putBoolean(ModuModules.DEV_ROW_VISIBLE, next) }
-        }
-        addModuToolbarKey(button)
-    }
-
-    /** Mostra/esconde a fileira Dev no lugar das sugestões. */
-    fun setModuDevRowVisible(visible: Boolean) {
-        moduDevVisible = visible
-        moduDevRow?.visibility = if (visible) View.VISIBLE else View.GONE
-        suggestionsStrip.isVisible = !visible
-        pinnedKeys.isVisible = !visible && toolbarContainer.visibility != View.VISIBLE
-    }
-
-    /** Pílula com o resultado da calculadora/conversor; null limpa. */
-    fun setModuCalcResult(suggestion: ModuCalc.CalcSuggestion?) {
-        if (moduCalcPill.parent != null) suggestionsStrip.removeView(moduCalcPill)
-        if (suggestion == null || moduDevVisible || !ModuModules.calcEnabled(context)) return
-        moduCalcPill.text = "= ${suggestion.result}"
-        moduCalcPill.contentDescription = "${suggestion.expression} = ${suggestion.result}"
-        moduCalcPill.setOnClickListener {
-            ModuBoardBridge.replaceBeforeCursor(suggestion.replaceLength, suggestion.result)
-        }
-        moduCalcPill.visibility = View.VISIBLE
-        suggestionsStrip.addView(
-            moduCalcPill,
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT),
-        )
     }
 
     private lateinit var listener: Listener
@@ -607,7 +304,6 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        ModuBoardBridge.onEngineMetaChanged = null
         dismissMoreSuggestionsPanel()
     }
 

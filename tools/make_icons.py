@@ -2,12 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Regenera os ícones do app a partir do logo oficial do ModuBoard.
 
-Fonte: `finalizados/Logos/07-ModuBoard/moduboard-1024.png` (squircle com gradiente
-violeta-magenta, cartão branco do teclado e glifo).
+Fonte: `tools/logo/moduboard-1024.png` (squircle com gradiente violeta-magenta,
+cartão branco do teclado e glifo oficial).
 
 - mipmap-*/ic_launcher(.png|_round.png): ícone legado (API < 26) com o squircle completo.
 - drawable-*/ic_launcher_foreground.png: camada frontal do ícone adaptativo (cartão branco
-  centralizado, ~66% do canvas 108dp, dentro da zona segura).
+  centralizado, ~66% do canvas 108dp, dentro da zona segura, com sombra suave).
 - drawable-nodpi/ic_moduboard_icon.png: logo usado no cabeçalho e no "Sobre".
 
 Uso: python3 tools/make_icons.py [pasta-do-logo]
@@ -21,9 +21,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LOGO_DIR = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-    os.path.dirname(ROOT), "finalizados", "Logos", "07-ModuBoard"
-)
+LOGO_DIR = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "tools", "logo")
 SOURCE = os.path.join(LOGO_DIR, "moduboard-1024.png")
 RES = os.path.join(ROOT, "app", "src", "main", "res")
 

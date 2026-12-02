@@ -13,9 +13,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WRITE_USER_DICTIONARY" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <!-- Voz Offline (Whisper): captura local, nada é enviado para a nuvem -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Assistente de IA: chamadas REST aos provedores escolhidos pelo usuário -->
+    <!-- usado apenas quando o usuário dispara o Assistente de IA ou testa a conexão -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application android:label="@string/english_ime_name"
@@ -28,7 +26,6 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
             android:directBootAware="true"
             android:enableOnBackInvokedCallback="true"
             android:localeConfig="@xml/locales_config"
-            android:networkSecurityConfig="@xml/modu_network_security"
             tools:remove="android:appComponentFactory"
             tools:targetApi="33">
 
@@ -56,22 +53,6 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         </service>
 
         <!-- Activities -->
-        <!-- Compartilhamento rápido do .modubackup gerado na pasta de cache -->
-        <provider android:name="androidx.core.content.FileProvider"
-                android:authorities="${applicationId}.moduboard.backup"
-                android:exported="false"
-                android:grantUriPermissions="true">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
-                    android:resource="@xml/modu_backup_paths" />
-        </provider>
-
-        <!-- Trampolim transparente para pedir RECORD_AUDIO a partir do teclado (serviço) -->
-        <activity android:name="helium314.keyboard.latin.moduboard.voice.ModuVoicePermissionActivity"
-                android:theme="@android:style/Theme.Translucent.NoTitleBar"
-                android:excludeFromRecents="true"
-                android:noHistory="true"
-                android:exported="false" />
-
         <activity android:name="helium314.keyboard.settings.SettingsActivity"
                 android:theme="@style/platformActivityTheme"
                 android:icon="@mipmap/ic_launcher"

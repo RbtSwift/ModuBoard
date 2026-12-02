@@ -16,15 +16,7 @@ tools/*.txt
 *.diff
 *.sh
 
-# assinatura de release: fica só na máquina, nunca no Git
+# assinatura local
 keystore.properties
 *.jks
 *.keystore
-
-# protótipo de UI (referência da Fase 2, fora do build do Gradle)
-_ui-prototype/node_modules/
-_ui-prototype/dist/
-_ui-prototype/coverage/
-_ui-prototype/*.log
-_ui-prototype/.env*
-!_ui-prototype/.env.example

@@ -35,6 +35,7 @@ import android.view.inputmethod.InlineSuggestionsResponse;
 import android.view.inputmethod.InputMethodSubtype;
 
 import helium314.keyboard.accessibility.AccessibilityUtils;
+import helium314.keyboard.moduboard.ModuAiSlot;
 import helium314.keyboard.compat.ConfigurationCompatKt;
 import helium314.keyboard.compat.EditorInfoCompatUtils;
 import helium314.keyboard.compat.ImeCompat;
@@ -548,9 +549,6 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onCreate() {
         mSettings.startListener();
-        helium314.keyboard.latin.moduboard.ModuBoardBridge.INSTANCE.attach(this);
-        helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.INSTANCE.attach(this);
-        helium314.keyboard.latin.moduboard.ai.ModuAiHost.INSTANCE.attach(this);
         KeyboardIconsSet.Companion.getInstance().loadIcons(this);
         mRichImm = RichInputMethodManager.getInstance();
         AudioAndHapticFeedbackManager.init(this);
@@ -708,11 +706,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
-        helium314.keyboard.latin.moduboard.ModuBoardBridge.INSTANCE.detach();
-        helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.INSTANCE.detach();
-        helium314.keyboard.latin.moduboard.ai.ModuAiHost.INSTANCE.detach();
-        helium314.keyboard.latin.moduboard.emoji.ModuEmojiHost.INSTANCE.detach();
-        helium314.keyboard.latin.moduboard.voice.ModuWhisperEngine.INSTANCE.release();
+        ModuAiSlot.INSTANCE.detach();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
@@ -776,38 +770,11 @@ public class LatinIME extends InputMethodService implements
         return mKeyboardSwitcher.onCreateInputView(KtxKt.getDisplayContext(this), mIsHardwareAcceleratedDrawingEnabled);
     }
 
-    /** View raiz do teclado (usada pelo painel de voz para substituir a área das teclas). */
-    public View getModuInputView() {
-        return mInputView;
-    }
-
-    /** Facilitador de dicionários exposto ao backup de memória do ModuBoard. */
-    public DictionaryFacilitator getModuDictionaryFacilitator() {
-        return mDictionaryFacilitator;
-    }
-
-    /**
-     * Fecha os dicionários (flush das alterações pendentes) e os recarrega do
-     * disco. Usado depois de exportar/importar um .modubackup, para que o
-     * teclado passe a usar a memória restaurada sem reiniciar o aparelho.
-     */
-    public void moduReloadDictionaries() {
-        final SettingsValues settingsValues = mSettings.getCurrent();
-        try {
-            mDictionaryFacilitator.closeDictionaries();
-            mDictionaryFacilitator.resetDictionaries(this, mDictionaryFacilitator.getMainLocale(),
-                    settingsValues.mUseContactsDictionary, settingsValues.mUseAppsDictionary,
-                    settingsValues.mUsePersonalizedDicts, true, "", this);
-            mKeyboardSwitcher.setThemeNeedsReload();
-        } catch (Throwable e) {
-            Log.e(TAG, "não foi possível recarregar os dicionários após o backup", e);
-        }
-    }
-
     @Override
     public void setInputView(final View view) {
         super.setInputView(view);
         mInputView = view;
+        ModuAiSlot.INSTANCE.attach(this, view);
         mInsetsUpdater = ViewOutlineProviderUtilsKt.setInsetsOutlineProvider(view);
         KtxKt.updateSoftInputWindowLayoutParameters(this, mInputView);
         updateSuggestionStripView(view);
@@ -840,6 +807,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onFinishInputView(final boolean finishingInput) {
+        ModuAiSlot.INSTANCE.close();
         StatsUtils.onFinishInputView();
         mHandler.onFinishInputView(finishingInput);
         mStatsUtilsManager.onFinishInputView();
@@ -1251,7 +1219,8 @@ public class LatinIME extends InputMethodService implements
             mInsetsUpdater.setInsets(outInsets);
             return;
         }
-        final int stripHeight = mKeyboardSwitcher.isShowingStripContainer() ? mKeyboardSwitcher.getStripContainer().getHeight() : 0;
+        final int stripHeight = (mKeyboardSwitcher.isShowingStripContainer() ? mKeyboardSwitcher.getStripContainer().getHeight() : 0)
+                + ModuAiSlot.INSTANCE.getHeightPx(this);
         int visibleTopY = inputHeight - visibleKeyboardView.getHeight() - stripHeight;
         if (Settings.getValues().mIsFloatingKeyboard)
             visibleTopY = getResources().getDisplayMetrics().heightPixels;
@@ -1282,17 +1251,7 @@ public class LatinIME extends InputMethodService implements
 
         outInsets.contentTopInsets = visibleTopY;
         outInsets.visibleTopInsets = visibleTopY;
-        // ModuBoard: o painel de emojis ocupa toda a janela do IME; sem isso o topo
-        // (barra de busca) ficaria fora da região tocável e os toques iriam para o app.
-        if (helium314.keyboard.latin.moduboard.emoji.ModuEmojiHost.INSTANCE.isOpen()) {
-            outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION;
-            outInsets.touchableRegion.set(0, 0, inputHeightWidth(), inputHeight + EXTENDED_TOUCHABLE_REGION_HEIGHT);
-        }
         mInsetsUpdater.setInsets(outInsets);
-    }
-
-    private int inputHeightWidth() {
-        return mInputView == null ? 0 : mInputView.getWidth();
     }
 
     public void startShowingInputView(final boolean needsToLoadKeyboard) {
@@ -1468,6 +1427,7 @@ public class LatinIME extends InputMethodService implements
     // Implementation of {@link SuggestionStripView.Listener}.
     @Override
     public void onCodeInput(final int codePoint, final int x, final int y, final boolean isKeyRepeat) {
+        if (ModuAiSlot.INSTANCE.handleCodeInput(codePoint)) return;
         mKeyboardActionListener.onCodeInput(codePoint, x, y, isKeyRepeat);
     }
 
@@ -1565,10 +1525,6 @@ public class LatinIME extends InputMethodService implements
                 || noSuggestionsFromDictionaries) {
             mSuggestionStripView.setSuggestions(suggestedWords,
                     mRichImm.getCurrentSubtype().isRtlSubtype());
-            // ModuBoard: pílula da calculadora/conversor sobre o texto antes do cursor
-            mSuggestionStripView.setModuCalcResult(
-                    helium314.keyboard.latin.moduboard.ModuCalc.suggestionFor(
-                            helium314.keyboard.latin.moduboard.ModuBoardBridge.INSTANCE.textBeforeCursor(60)));
             // Auto hide the toolbar if dictionary suggestions are available
             if (currentSettingsValues.mAutoHideToolbar && !noSuggestionsFromDictionaries) {
                 mSuggestionStripView.setToolbarVisibility(false);

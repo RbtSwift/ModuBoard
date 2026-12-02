@@ -75,10 +75,7 @@ object KeyboardTypeface {
         return if (emojiTypeface != null && text != null && isEmoji(text)) {
             emojiTypeface
         } else {
-            // Fase 8: a fonte escolhida no tema (arredondada/mono/negrito) tem prioridade
-            helium314.keyboard.latin.moduboard.theme.ModuThemeEngine.typeface()
-                ?: customTypeface()
-                ?: defaultTypeface
+            customTypeface() ?: defaultTypeface
         }
     }
 

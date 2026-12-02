@@ -65,11 +65,4 @@ public interface DrawingProxy {
      * Dismiss a gesture floating preview text without delay.
      */
     void dismissGestureFloatingPreviewTextWithoutDelay();
-
-    /**
-     * ModuBoard: realça o canto alvo de um micro-gesto de canto na tecla.
-     * @param key a tecla do gesto, ou null para limpar o realce.
-     * @param corner {@code ModuCorners.NONE} para limpar, ou NW/NE/SW/SE.
-     */
-    default void showModuCornerPreview(@Nullable Key key, int corner) { }
 }

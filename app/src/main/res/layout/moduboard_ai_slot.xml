@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/moduboard_ai_slot"
+    style="?attr/suggestionStripViewStyle"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <HorizontalScrollView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:scrollbars="none"
+            android:overScrollMode="never">
+
+            <LinearLayout
+                android:id="@+id/moduboard_ai_chips"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/moduboard_ai_close"
+            style="?attr/suggestionWordStyle"
+            android:layout_width="36dp"
+            android:layout_height="30dp"
+            android:gravity="center"
+            android:text="✕"
+            android:textSize="15sp"
+            android:contentDescription="@string/modu_ai_close"
+            android:clickable="true"
+            android:focusable="false"
+            android:background="?android:attr/selectableItemBackgroundBorderless" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingTop="2dp">
+
+        <TextView
+            android:id="@+id/moduboard_ai_command"
+            style="?attr/suggestionWordStyle"
+            android:layout_width="0dp"
+            android:layout_height="34dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:textSize="13sp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:background="@drawable/moduboard_ai_field"
+            android:text="@string/modu_ai_command_hint"
+            android:clickable="true"
+            android:focusable="false" />
+
+        <TextView
+            android:id="@+id/moduboard_ai_send"
+            style="?attr/suggestionWordStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="6dp"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/modu_ai_send"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:clickable="true"
+            android:focusable="false"
+            android:background="?android:attr/selectableItemBackground" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/moduboard_ai_status"
+        style="?attr/suggestionWordStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:paddingTop="2dp"
+        android:textSize="11sp"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/moduboard_ai_result"
+        style="?attr/suggestionWordStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:paddingTop="2dp"
+        android:textSize="13sp"
+        android:maxLines="5"
+        android:ellipsize="end"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/moduboard_ai_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="end"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/moduboard_ai_replace"
+            style="?attr/suggestionWordStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/modu_ai_replace"
+            android:textSize="12.5sp"
+            android:textStyle="bold"
+            android:clickable="true"
+            android:focusable="false"
+            android:background="?android:attr/selectableItemBackground" />
+
+        <TextView
+            android:id="@+id/moduboard_ai_insert"
+            style="?attr/suggestionWordStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/modu_ai_insert"
+            android:textSize="12.5sp"
+            android:clickable="true"
+            android:focusable="false"
+            android:background="?android:attr/selectableItemBackground" />
+
+        <TextView
+            android:id="@+id/moduboard_ai_copy"
+            style="?attr/suggestionWordStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/modu_ai_copy"
+            android:textSize="12.5sp"
+            android:clickable="true"
+            android:focusable="false"
+            android:background="?android:attr/selectableItemBackground" />
+    </LinearLayout>
+</LinearLayout>

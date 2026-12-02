@@ -72,6 +72,15 @@
 
     <string name="english_ime_name" translatable="false">ModuBoard</string>
     <!-- App slogan-->
-    <string name="app_slogan" translatable="false">100% FOSS keyboard, based on AOSP.</string>
+    <string name="app_slogan" translatable="false">Teclado modular 100% livre, sobre o HeliBoard.</string>
 
+
+    <!-- ModuBoard: tecla de IA na barra superior e textos do Slot Superior -->
+    <string name="ai" translatable="false">Assistente de IA</string>
+    <string name="modu_ai_close" translatable="false">Fechar o Slot de IA</string>
+    <string name="modu_ai_command_hint" translatable="false">Peça algo à IA…</string>
+    <string name="modu_ai_send" translatable="false">Enviar</string>
+    <string name="modu_ai_replace" translatable="false">Substituir</string>
+    <string name="modu_ai_insert" translatable="false">Inserir abaixo</string>
+    <string name="modu_ai_copy" translatable="false">Copiar</string>
 </resources>

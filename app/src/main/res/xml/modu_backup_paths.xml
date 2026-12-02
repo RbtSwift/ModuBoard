@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Caminhos expostos pelo FileProvider para compartilhar o .modubackup exportado -->
-<paths>
-    <cache-path name="modu_backup" path="modubackup/" />
-    <!-- Temas .modutheme compartilhados direto do estúdio (Fase 8) -->
-    <cache-path name="moduthemes" path="moduthemes/" />
-</paths>

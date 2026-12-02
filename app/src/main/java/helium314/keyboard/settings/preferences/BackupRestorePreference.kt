@@ -95,7 +95,7 @@ fun BackupRestorePreference(setting: Setting) {
 }
 
 @Composable
-internal fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLauncher<Intent, ActivityResult> {
+private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLauncher<Intent, ActivityResult> {
     val ctx = LocalContext.current
     return filePicker { uri ->
         // zip all files matching the backup patterns
@@ -164,7 +164,7 @@ internal fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLau
 }
 
 @Composable
-internal fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLauncher<Intent, ActivityResult> {
+private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLauncher<Intent, ActivityResult> {
     val ctx = LocalContext.current
     return filePicker { uri ->
         val wait = CountDownLatch(1)
