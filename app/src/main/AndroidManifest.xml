@@ -53,6 +53,15 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         </service>
 
         <!-- Activities -->
+        <!-- Compartilhamento rápido do .modubackup gerado na pasta de cache -->
+        <provider android:name="androidx.core.content.FileProvider"
+                android:authorities="${applicationId}.moduboard.backup"
+                android:exported="false"
+                android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                    android:resource="@xml/modu_backup_paths" />
+        </provider>
+
         <!-- Trampolim transparente para pedir RECORD_AUDIO a partir do teclado (serviço) -->
         <activity android:name="helium314.keyboard.latin.moduboard.voice.ModuVoicePermissionActivity"
                 android:theme="@android:style/Theme.Translucent.NoTitleBar"

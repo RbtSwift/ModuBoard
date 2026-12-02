@@ -36,6 +36,10 @@ object ModuBoardBridge {
     val inputConnection: InputConnection?
         get() = imeRef?.get()?.currentInputConnection
 
+    /** Serviço do teclado, quando ele está vivo (usado pelo backup da memória). */
+    val ime: LatinIME?
+        get() = imeRef?.get()
+
     /** Índice do metaState atual do motor (`META_CTRL_ON`, `META_ALT_ON`, …). */
     val engineMeta: Int
         get() = KeyboardActionListenerImpl.currentMetaState

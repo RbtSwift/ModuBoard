@@ -135,6 +135,7 @@ fun ModuAdvancedScreen(
     onBack: () -> Unit,
     onOpenFullSettings: () -> Unit,
     onOpenHeliAdvanced: () -> Unit,
+    onOpenMemoryBackup: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val incognito = rememberBoolPref(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE)
@@ -170,6 +171,12 @@ fun ModuAdvancedScreen(
                 subtitle = "Restaura o backup preservando o que existir no aparelho",
                 onClick = { launchRestore() },
                 leading = { ModuColoredDot(Color(0xFF6366F1), glyph = ModuGlyph.UPLOAD) },
+            )
+            ModuActionRow(
+                title = "Memória de escrita (.modubackup)",
+                subtitle = "Exportar ou restaurar aprendizado, dicionário pessoal e preferências",
+                onClick = onOpenMemoryBackup,
+                leading = { ModuColoredDot(Color(0xFFFF6EA0), glyph = ModuGlyph.UPLOAD) },
                 showDivider = false,
             )
         }

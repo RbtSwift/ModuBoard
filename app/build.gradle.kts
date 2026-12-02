@@ -25,8 +25,8 @@ android {
         applicationId = "com.rbtswift.moduboard"
         minSdk = 21
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.5.0-phase5"
+        versionCode = 6
+        versionName = "0.6.0-phase6"
         ndk {
             abiFilters.clear()
             abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))

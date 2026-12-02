@@ -197,6 +197,43 @@ espaçamento inteligente e limpeza de marcações (`[MÚSICA]`, `(risos)`).
 **Testes** — `ModuSpeechTest` cobre PCM→Float, RMS, limpeza do texto e
 formatação do tempo. Versão `0.5.0-phase5` (`versionCode 5`).
 
+## Fase 6 — memória de escrita (.modubackup)
+
+Exportação e restauração da memória do teclado em um arquivo **`.modubackup`**
+(ZIP comum, abre no seletor de arquivos do Android):
+
+| Entrada | Conteúdo |
+| --- | --- |
+| `manifest.json` | `formatVersion = 1`, versão do app, `createdAtIso`, modelo do aparelho, contagem de palavras e de arquivos de histórico, flags de camadas |
+| `history_dicts/` | cópia dos `UserHistoryDictionary.<locale>.dict` de `filesDir` (gírias, nomes, frequências, previsões contextuais) |
+| `user_dictionary.json` | palavras, atalhos, locale e frequência do dicionário pessoal |
+| `preferences.json` | preferências `moduboard_*`, idiomas ativos e idioma padrão (opcional) |
+
+`ModuMemoryBackupManager` fecha o `DictionaryFacilitator` antes de ler os
+`.dict` — o `closeDictionaries()` faz o flush das alterações pendentes — e, ao
+final de exportar ou importar, chama `moduReloadDictionaries()`, que fecha e
+refaz o `resetDictionaries`, então o teclado usa a memória restaurada na hora.
+
+**Importação com pré-visualização** — o `.modubackup` escolhido é copiado para o
+cache, tem só o `manifest.json` lido e validado (versão de formato, JSON, ZIP) e
+um diálogo Adwaita mostra data, aparelho de origem e o resumo
+(*“3 arquivos de aprendizado histórico · 48 palavras pessoais · Preferências
+incluídas”*), com switches por camada. A restauração grava os históricos,
+**mescla** o dicionário pessoal sem duplicar `palavra|atalho|locale` (a entrada
+local vence) e só aplica preferências se o usuário pedir. Entradas com `..`,
+caminho absoluto, barras invertidas ou subpastas são rejeitadas (Zip Slip).
+
+**UI** — cartão *Memória de Escrita & Backup* na subtela **Dicionários**, com
+switches do que exportar, pílula **Exportar Memória**
+(`CreateDocument`, sugere `ModuBoard_Memoria_AAAA-MM-DD.modubackup`),
+**Importar Memória** (`OpenDocument`) e **Compartilhar backup** (FileProvider com
+authority `${applicationId}.moduboard.backup`). A subtela **Avançado** ganhou um
+atalho para o mesmo cartão.
+
+**Testes** — `ModuMemoryBackupTest` cobre geração do ZIP, leitura/validação do
+manifesto, manifesto ausente, JSON malformado, versão desconhecida, Zip Slip e
+mesclagem sem duplicatas. Versão `0.6.0-phase6` (`versionCode 6`).
+
 ## Protótipo de UI
 
 `_ui-prototype/` guarda intacto o protótipo React/Vite (Design System Adwaita,

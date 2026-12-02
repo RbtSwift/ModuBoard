@@ -122,6 +122,7 @@ fun SettingsNavHost(
                 onBack = ::goBack,
                 onOpenFullSettings = { navController.navigate(SettingsDestination.Settings) },
                 onOpenHeliAdvanced = { navController.navigate(SettingsDestination.Advanced) },
+                onOpenMemoryBackup = { navController.navigate(ModuCategory.DICTIONARIES.route) },
             )
         }
         composable(ModuCategory.ABOUT.route) {

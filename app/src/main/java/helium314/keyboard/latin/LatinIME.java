@@ -778,6 +778,29 @@ public class LatinIME extends InputMethodService implements
         return mInputView;
     }
 
+    /** Facilitador de dicionários exposto ao backup de memória do ModuBoard. */
+    public DictionaryFacilitator getModuDictionaryFacilitator() {
+        return mDictionaryFacilitator;
+    }
+
+    /**
+     * Fecha os dicionários (flush das alterações pendentes) e os recarrega do
+     * disco. Usado depois de exportar/importar um .modubackup, para que o
+     * teclado passe a usar a memória restaurada sem reiniciar o aparelho.
+     */
+    public void moduReloadDictionaries() {
+        final SettingsValues settingsValues = mSettings.getCurrent();
+        try {
+            mDictionaryFacilitator.closeDictionaries();
+            mDictionaryFacilitator.resetDictionaries(this, mDictionaryFacilitator.getMainLocale(),
+                    settingsValues.mUseContactsDictionary, settingsValues.mUseAppsDictionary,
+                    settingsValues.mUsePersonalizedDicts, true, "", this);
+            mKeyboardSwitcher.setThemeNeedsReload();
+        } catch (Throwable e) {
+            Log.e(TAG, "não foi possível recarregar os dicionários após o backup", e);
+        }
+    }
+
     @Override
     public void setInputView(final View view) {
         super.setInputView(view);

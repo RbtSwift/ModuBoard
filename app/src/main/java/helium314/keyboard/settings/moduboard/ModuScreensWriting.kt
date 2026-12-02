@@ -191,6 +191,8 @@ fun ModuDictionariesScreen(onBack: () -> Unit, onOpenPersonalDictionaries: () ->
             )
         }
 
+        ModuMemoryBackupCard()
+
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ModuPillButton(
