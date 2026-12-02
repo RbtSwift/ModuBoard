@@ -548,6 +548,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onCreate() {
         mSettings.startListener();
+        helium314.keyboard.latin.moduboard.ModuBoardBridge.INSTANCE.attach(this);
         KeyboardIconsSet.Companion.getInstance().loadIcons(this);
         mRichImm = RichInputMethodManager.getInstance();
         AudioAndHapticFeedbackManager.init(this);
@@ -705,6 +706,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        helium314.keyboard.latin.moduboard.ModuBoardBridge.INSTANCE.detach();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
@@ -1519,6 +1521,10 @@ public class LatinIME extends InputMethodService implements
                 || noSuggestionsFromDictionaries) {
             mSuggestionStripView.setSuggestions(suggestedWords,
                     mRichImm.getCurrentSubtype().isRtlSubtype());
+            // ModuBoard: pílula da calculadora/conversor sobre o texto antes do cursor
+            mSuggestionStripView.setModuCalcResult(
+                    helium314.keyboard.latin.moduboard.ModuCalc.suggestionFor(
+                            helium314.keyboard.latin.moduboard.ModuBoardBridge.INSTANCE.textBeforeCursor(60)));
             // Auto hide the toolbar if dictionary suggestions are available
             if (currentSettingsValues.mAutoHideToolbar && !noSuggestionsFromDictionaries) {
                 mSuggestionStripView.setToolbarVisibility(false);

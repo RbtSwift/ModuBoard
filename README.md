@@ -46,9 +46,41 @@ Cada controle grava nas chaves reais do motor (`show_suggestions`,
 `horizontal_space_swipe`, `always_incognito_mode`, etc.). As telas originais do
 HeliBoard continuam acessíveis pela tela inicial e pelas subtelas.
 
-Duas flags são próprias do ModuBoard, para as próximas fases: os 6 módulos
-(`moduboard_module_*`) e `moduboard_action_icons_on_enter`. O tema Claro/Escuro
-vale para o app; o teclado segue o sistema quando o modo é Sistema.
+Duas flags são próprias do ModuBoard: os 6 módulos (`moduboard_module_*`) e
+`moduboard_action_icons_on_enter`. O tema Claro/Escuro vale para o app; o teclado
+segue o sistema quando o modo é Sistema (na Fase 3 o override passou a valer
+também para o teclado real).
+
+## Fase 3 — onboarding e os três primeiros módulos
+
+**Onboarding de primeira abertura** (`settings/moduboard/ModuOnboarding.kt`):
+quando o ModuBoard ainda não está ativado ou selecionado no
+`InputMethodManager` e não existe `moduboard_onboarding_dismissed`, a
+`SettingsActivity` abre nessa tela em vez da home. Dois passos nativos, com `✓`
+quando concluídos:
+
+1. ativar o IME (`Settings.ACTION_INPUT_METHOD_SETTINGS`);
+2. selecionar o teclado (`InputMethodManager.showInputMethodPicker()`).
+
+A tela observa o estado a cada 600 ms e libera a `moduboard_home` sozinha quando
+os dois passos ficam prontos; o botão-pílula “Ir para Configurações” grava a flag
+e libera na hora.
+
+**Módulos desativados por padrão**: todas as chaves `moduboard_module_*` são
+lidas com `false`, então o teclado abre idêntico ao HeliBoard/Gboard. O catálogo
+de `ModuPrefs.kt` mostra primeiro os três implementados e depois os reservados
+(`_diagonal_gestures`, `_offline_voice`, `_modudock_sync`).
+
+| Módulo | Chave | Implementação |
+|---|---|---|
+| Calculadora & Conversor | `moduboard_module_calc` | `latin/moduboard/ModuCalc.kt` faz o parser (`+ - * / %`, parênteses, `=` final) e as conversões (`km`, `mi`, `m`, `cm`, `kg`, `lb`, `c`, `f`, `usd` com taxa fixa offline); `SuggestionStripView.setModuCalcResult` desenha a pílula com o resultado e o toque substitui o texto antes do cursor |
+| Modo Dev & Terminal | `moduboard_module_dev` | botão “Dev” na barra superior alterna uma fileira (`Esc`, `Tab`, `Ctrl` sticky, `Alt`, `← ↓ ↑ →`, `{ } [ ] ; \| ~ >`); `latin/moduboard/ModuBoardBridge.kt` envia `KeyEvent` com `META_CTRL_ON`/`META_ALT_ON` ou insere o símbolo |
+| Uma Mão / Teclas Gigantes | `moduboard_module_onehand` | ligar o módulo grava `one_handed_mode_enabled_false_false_false` + escala `0.85` e adiciona o botão “⇤” na barra superior, que dispara o `KeyCode.TOGGLE_ONE_HANDED_MODE` nativo |
+
+Também na Fase 3: `KeyboardTheme.getColorsForCurrentTheme` passou a respeitar
+`moduboard_theme_mode` (Claro/Escuro) no teclado real, e
+`moduboard_action_icons_on_enter` controla os ícones de ação (Go/Buscar/Enviar/
+Feito) no rótulo do Enter em `KeyLabel.kt`.
 
 ## Protótipo de UI
 

@@ -118,6 +118,24 @@ data class ModuModuleMeta(
 
 val MODU_MODULES = listOf(
     ModuModuleMeta(
+        key = "calc",
+        title = "Calculadora & Conversor",
+        description = "Resolve contas (1250*0.15=) e conversões (10km, 25c, 100usd) numa pílula clicável na barra superior.",
+        accent = 0xFF0891B2,
+    ),
+    ModuModuleMeta(
+        key = "dev",
+        title = "Modo Dev & Terminal",
+        description = "Fileira com Esc, Tab, Ctrl, Alt, setas e símbolos de código, aberta pelo botão Dev da barra superior.",
+        accent = 0xFF26A269,
+    ),
+    ModuModuleMeta(
+        key = "onehand",
+        title = "Modo Uma Mão / Teclas Gigantes",
+        description = "Ativa o one-handed com escala ampliada e um botão na barra superior para alternar rápido.",
+        accent = 0xFFE66100,
+    ),
+    ModuModuleMeta(
         key = "diagonal_gestures",
         title = "Gestos Diagonais nas Teclas",
         description = "Arrastar para os cantos da tecla insere números e símbolos sem abrir o popup.",
@@ -130,30 +148,37 @@ val MODU_MODULES = listOf(
         accent = 0xFF6366F1,
     ),
     ModuModuleMeta(
-        key = "dev_terminal",
-        title = "Modo Dev & Terminal",
-        description = "Fileira extra com Esc, Tab, Ctrl, Alt, setas e símbolos de código.",
-        accent = 0xFF26A269,
-    ),
-    ModuModuleMeta(
-        key = "thumb_key",
-        title = "Modo Uma Mão / Teclas Gigantes",
-        description = "Grade ampliada para digitação rápida com um polegar.",
-        accent = 0xFFE66100,
-    ),
-    ModuModuleMeta(
-        key = "calculator",
-        title = "Calculadora & Conversor",
-        description = "Resolve contas e conversões na barra superior do teclado.",
-        accent = 0xFF0891B2,
-    ),
-    ModuModuleMeta(
         key = "modudock_sync",
         title = "Ponte ModuDock PC Sync",
         description = "Sincroniza a área de transferência com o PC e cola textos enviados por ele.",
         accent = 0xFFD93870,
     ),
 )
+
+/** Modos one-handed do HeliBoard: chaves por orientação/layout (retrato, sem split, não dobrado). */
+private const val ONE_HANDED_ENABLED_KEY = "one_handed_mode_enabled_false_false_false"
+private const val ONE_HANDED_SCALE_KEY = "one_handed_mode_scale_false_false_false"
+
+/**
+ * Efeitos colaterais de ligar/desligar um módulo. Os módulos implementados
+ * apenas ajustam o motor do teclado; os futuros só guardam a flag.
+ */
+fun applyModuleEffects(context: Context, moduleKey: String, enabled: Boolean) {
+    val prefs = context.prefs()
+    when (moduleKey) {
+        "onehand" -> {
+            prefs.edit {
+                putBoolean(ONE_HANDED_ENABLED_KEY, enabled)
+                if (enabled) putFloat(ONE_HANDED_SCALE_KEY, 0.85f)
+            }
+            (context.getActivity() as? SettingsActivity)?.prefChanged()
+            helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload()
+        }
+        "dev" -> if (!enabled) {
+            prefs.edit { putBoolean("moduboard_dev_row_visible", false) }
+        }
+    }
+}
 
 fun activeModuleCount(context: Context): Int {
     val prefs = context.prefs()

@@ -323,6 +323,8 @@ fun ModuModulesScreen(onBack: () -> Unit) {
                     onCheckedChange = { on ->
                         state.value = on
                         prefs.edit { putBoolean(key, on) }
+                        // módulos implementados ajustam o motor na hora (ex.: one-handed)
+                        applyModuleEffects(ctx, module.key, on)
                         tick++
                         writePref(ctx, key) { }
                     },
@@ -330,11 +332,11 @@ fun ModuModulesScreen(onBack: () -> Unit) {
                         ModuColoredDot(
                             Color(module.accent),
                             glyph = when (module.key) {
+                                "calc" -> ModuGlyph.SLIDERS
+                                "dev" -> ModuGlyph.WRENCH
+                                "onehand" -> ModuGlyph.BLOCKS
                                 "diagonal_gestures" -> ModuGlyph.KEYBOARD
                                 "offline_voice" -> ModuGlyph.GLOBE
-                                "dev_terminal" -> ModuGlyph.WRENCH
-                                "thumb_key" -> ModuGlyph.BLOCKS
-                                "calculator" -> ModuGlyph.SLIDERS
                                 else -> ModuGlyph.TOOLBAR
                             },
                         )
@@ -347,7 +349,7 @@ fun ModuModulesScreen(onBack: () -> Unit) {
         ModuGroup(title = "Estado") {
             ModuActionRow(
                 title = "$active de ${MODU_MODULES.size} módulos ativos",
-                subtitle = "Flags persistidas em moduboard_module_* e prontas para as Fases 3–5",
+                subtitle = "Flags persistidas em moduboard_module_*, desativadas por padrão",
                 onClick = { },
                 leading = { ModuCategoryIcon(ModuCategory.MODULES) },
                 showDivider = false,
@@ -355,7 +357,7 @@ fun ModuModulesScreen(onBack: () -> Unit) {
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ModuNote("Cada chave (moduboard_module_diagonal_gestures, _offline_voice, _dev_terminal, _thumb_key, _calculator, _modudock_sync) é lida pelo motor nas próximas fases.")
+            ModuNote("Ativos nesta versão: _calc (pílula de resultado), _dev (fileira Esc/Tab/Ctrl/Alt/setas/símbolos) e _onehand (one-handed com escala ampliada). As chaves _diagonal_gestures, _offline_voice e _modudock_sync ficam prontas para as próximas fases.")
         }
     }
 }

@@ -10,6 +10,7 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.getCodeForToolbarKey
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.utils.toolbarKeyStrings
 import java.util.Locale
 
@@ -174,6 +175,12 @@ object KeyLabel {
 
     private fun getActionKeyLabel(params: KeyboardParams): String {
         params.mId.internalAction?.let { return it.label }
+        // ModuBoard: flag de ícones de ação no Enter (desligada => Enter neutro)
+        val moduActionIcons = runCatching {
+            Settings.getCurrentContext().prefs().getBoolean(
+                helium314.keyboard.latin.moduboard.ModuModules.ACTION_ICONS_ON_ENTER, true)
+        }.getOrDefault(true)
+        if (!moduActionIcons) return "!icon/enter_key"
         if (params.mId.isMultiLine && params.mId.element == KeyboardElement.ALPHABET_MANUAL_SHIFTED)
             return "!icon/enter_key"
         val iconName = when (params.mId.imeAction) {

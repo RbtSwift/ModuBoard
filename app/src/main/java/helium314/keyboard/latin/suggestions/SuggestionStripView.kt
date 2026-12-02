@@ -16,6 +16,9 @@ import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.GestureDetector
+import android.view.Gravity
+import android.view.KeyEvent
+import android.widget.HorizontalScrollView
 import android.view.GestureDetector.SimpleOnGestureListener
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -27,6 +30,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.core.content.edit
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import helium314.keyboard.event.HapticEvent
@@ -42,6 +46,9 @@ import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.define.DebugFlags
+import helium314.keyboard.latin.moduboard.ModuBoardBridge
+import helium314.keyboard.latin.moduboard.ModuCalc
+import helium314.keyboard.latin.moduboard.ModuModules
 import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -125,6 +132,24 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
 
+    // ---- ModuBoard (Fase 3): pílula da calculadora e camada Dev ----
+    private val moduAccent = if (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES)
+        0xFFFF8BB3.toInt() else 0xFFD93870.toInt()
+    private val moduCalcPill = TextView(context).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        setTextColor(moduAccent)
+        gravity = Gravity.CENTER
+        setPadding(18.dpToPx(resources), 0, 18.dpToPx(resources), 0)
+        background = GradientDrawable().apply {
+            cornerRadius = 16.dpToPx(resources).toFloat()
+            setColor((moduAccent and 0x00FFFFFF) or 0x22000000)
+            setStroke(1.dpToPx(resources), (moduAccent and 0x00FFFFFF) or 0x55000000)
+        }
+        visibility = View.GONE
+    }
+    private var moduDevRow: HorizontalScrollView? = null
+    private var moduDevVisible = false
+
     private val toolbarKeyLayoutParams = LinearLayout.LayoutParams(
         resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width),
         LinearLayout.LayoutParams.MATCH_PARENT
@@ -177,6 +202,123 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
 
         updateKeys()
+        setupModuBoardViews()
+    }
+
+    // ---- ModuBoard: montagem das views dos módulos ----
+
+    private fun setupModuBoardViews() {
+        val devRow = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            visibility = View.GONE
+        }
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val textColor = Settings.getValues().mColors.get(ColorType.KEY_TEXT)
+        row.setBackgroundColor(Settings.getValues().mColors.get(ColorType.STRIP_BACKGROUND))
+        for ((label, action) in moduDevKeys()) {
+            val key = TextView(context).apply {
+                text = label
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (label.length > 1) 12.5f else 15f)
+                setTextColor(textColor)
+                gravity = Gravity.CENTER
+                setPadding(11.dpToPx(resources), 0, 11.dpToPx(resources), 0)
+                setOnClickListener { action() }
+            }
+            row.addView(key, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT))
+        }
+        devRow.addView(row)
+        val lp = RelativeLayout.LayoutParams(
+            RelativeLayout.LayoutParams.MATCH_PARENT,
+            resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_height),
+        )
+        lp.addRule(RelativeLayout.ALIGN_TOP, R.id.suggestions_strip)
+        lp.addRule(RelativeLayout.ALIGN_BOTTOM, R.id.suggestions_strip)
+        addView(devRow, lp)
+        moduDevRow = devRow
+
+        if (ModuModules.devEnabled(context)) addModuDevToolbarKey()
+        if (ModuModules.oneHandEnabled(context)) addModuOneHandToolbarKey()
+        setModuDevRowVisible(ModuModules.devEnabled(context) && context.prefs().getBoolean(ModuModules.DEV_ROW_VISIBLE, false))
+    }
+
+    private fun addModuOneHandToolbarKey() {
+        val button = TextView(context).apply {
+            text = "⇤"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextColor(Settings.getValues().mColors.get(ColorType.TOOL_BAR_KEY))
+            gravity = Gravity.CENTER
+            tag = "modu_onehand"
+            layoutParams = toolbarKeyLayoutParams
+            contentDescription = "Alternar modo uma mão"
+            setOnClickListener {
+                // mesmo caminho da tecla nativa de one-handed do HeliBoard
+                ModuBoardBridge.sendCode(KeyCode.TOGGLE_ONE_HANDED_MODE)
+            }
+        }
+        toolbar.addView(button)
+    }
+
+    private fun moduDevKeys(): List<Pair<String, () -> Unit>> = listOf(
+        "Esc" to { ModuBoardBridge.sendKey(KeyEvent.KEYCODE_ESCAPE) },
+        "Tab" to { ModuBoardBridge.sendKey(KeyEvent.KEYCODE_TAB) },
+        "Ctrl" to { ModuBoardBridge.ctrlArmed = !ModuBoardBridge.ctrlArmed },
+        "Alt" to { ModuBoardBridge.altArmed = !ModuBoardBridge.altArmed },
+        "←" to { ModuBoardBridge.sendKey(KeyEvent.KEYCODE_DPAD_LEFT) },
+        "↓" to { ModuBoardBridge.sendKey(KeyEvent.KEYCODE_DPAD_DOWN) },
+        "↑" to { ModuBoardBridge.sendKey(KeyEvent.KEYCODE_DPAD_UP) },
+        "→" to { ModuBoardBridge.sendKey(KeyEvent.KEYCODE_DPAD_RIGHT) },
+        "{" to { ModuBoardBridge.commit("{") },
+        "}" to { ModuBoardBridge.commit("}") },
+        "[" to { ModuBoardBridge.commit("[") },
+        "]" to { ModuBoardBridge.commit("]") },
+        ";" to { ModuBoardBridge.commit(";") },
+        "|" to { ModuBoardBridge.commit("|") },
+        "~" to { ModuBoardBridge.commit("~") },
+        ">" to { ModuBoardBridge.commit(">") },
+    )
+
+    private fun addModuDevToolbarKey() {
+        val button = TextView(context).apply {
+            text = "Dev"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextColor(Settings.getValues().mColors.get(ColorType.TOOL_BAR_KEY))
+            gravity = Gravity.CENTER
+            tag = "modu_dev"
+            layoutParams = toolbarKeyLayoutParams
+            setOnClickListener {
+                val next = !moduDevVisible
+                setModuDevRowVisible(next)
+                context.prefs().edit { putBoolean(ModuModules.DEV_ROW_VISIBLE, next) }
+            }
+        }
+        toolbar.addView(button)
+    }
+
+    /** Mostra/esconde a fileira Dev no lugar das sugestões. */
+    fun setModuDevRowVisible(visible: Boolean) {
+        moduDevVisible = visible
+        moduDevRow?.visibility = if (visible) View.VISIBLE else View.GONE
+        suggestionsStrip.isVisible = !visible
+        pinnedKeys.isVisible = !visible && toolbarContainer.visibility != View.VISIBLE
+    }
+
+    /** Pílula com o resultado da calculadora/conversor; null limpa. */
+    fun setModuCalcResult(suggestion: ModuCalc.CalcSuggestion?) {
+        if (moduCalcPill.parent != null) suggestionsStrip.removeView(moduCalcPill)
+        if (suggestion == null || moduDevVisible || !ModuModules.calcEnabled(context)) return
+        moduCalcPill.text = "= ${suggestion.result}"
+        moduCalcPill.contentDescription = "${suggestion.expression} = ${suggestion.result}"
+        moduCalcPill.setOnClickListener {
+            ModuBoardBridge.replaceBeforeCursor(suggestion.replaceLength, suggestion.result)
+        }
+        moduCalcPill.visibility = View.VISIBLE
+        suggestionsStrip.addView(
+            moduCalcPill,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT),
+        )
     }
 
     private lateinit var listener: Listener
