@@ -60,7 +60,7 @@ import kotlin.math.sin
 enum class ModuGlyph {
     GLOBE, SPELL, BOOK, PALETTE, TOOLBAR, KEYBOARD, BLOCKS, SLIDERS, WRENCH, INFO,
     SEARCH, CHEVRON_RIGHT, CHEVRON_LEFT, MONITOR, SUN, MOON, CHECK, CLOSE, DOWNLOAD, UPLOAD,
-    SPARKLES,
+    SPARKLES, EMOJI, CHEVRON_DOWN,
 }
 
 @Composable
@@ -177,6 +177,10 @@ fun ModuGlyphIcon(
                 line(9.4f, 5.6f, 15.8f, 12f)
                 line(15.8f, 12f, 9.4f, 18.4f)
             }
+            ModuGlyph.CHEVRON_DOWN -> {
+                line(5.6f, 9.4f, 12f, 15.8f)
+                line(12f, 15.8f, 18.4f, 9.4f)
+            }
             ModuGlyph.CHEVRON_LEFT -> {
                 line(14.6f, 5.6f, 8.2f, 12f)
                 line(8.2f, 12f, 14.6f, 18.4f)
@@ -222,6 +226,20 @@ fun ModuGlyphIcon(
                 line(16.4f, 11.4f, 12f, 15.8f)
                 line(4.6f, 19.4f, 19.4f, 19.4f)
             }
+            ModuGlyph.EMOJI -> {
+                ring(12f, 12f, 8.6f)
+                dot(9.2f, 9.6f, 1.1f)
+                dot(14.8f, 9.6f, 1.1f)
+                drawArc(
+                    tint,
+                    startAngle = 20f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = Offset(7.6f * u, 10.6f * u),
+                    size = Size(8.8f * u, 8.8f * u),
+                    style = Stroke(w),
+                )
+            }
             ModuGlyph.SPARKLES -> {
                 line(9f, 3f, 9f, 13f)
                 line(4f, 8f, 14f, 8f)
@@ -256,63 +274,63 @@ enum class ModuCategory(
     val darkFg: Long,
 ) {
     LANGUAGES(
-        route = "moduboard/languages", group = "Escrita e Idiomas", title = "Idiomas & Layouts",
-        subtitle = "Português (Brasil), layouts e multilíngue",
-        keywords = listOf("idioma", "idiomas", "layout", "layouts", "português", "inglês", "espanhol", "qwerty", "multilíngue", "globo"),
+        route = "moduboard/languages", group = "Escrita e Idiomas", title = "Idiomas",
+        subtitle = "Idiomas ativos, layout principal, idioma secundário e tecla de troca",
+        keywords = listOf("idiomas", "idioma", "layout", "layouts", "qwerty", "colemak", "dvorak", "multilíngue", "globo", "secundário", "por aplicativo", "troca de idioma"),
         glyph = ModuGlyph.GLOBE, lightBg = 0x243584E4, lightFg = 0xFF2868B8, darkBg = 0x3362A0EA, darkFg = 0xFF7EB5F3,
     ),
-    CORRECTION(
-        route = "moduboard/correction", group = "Escrita e Idiomas", title = "Correção de texto",
-        subtitle = "Autocorreção, sugestões e capitalização",
-        keywords = listOf("correção", "autocorreção", "sugestões", "capitalização", "maiúscula", "ponto final", "espaço duplo", "ofensivas"),
-        glyph = ModuGlyph.SPELL, lightBg = 0x246366F1, lightFg = 0xFF4F46E5, darkBg = 0x33818CF8, darkFg = 0xFFA5B4FC,
-    ),
-    DICTIONARIES(
-        route = "moduboard/dictionaries", group = "Escrita e Idiomas", title = "Dicionários",
-        subtitle = "Dicionário pessoal e aprendizado",
-        keywords = listOf("dicionário", "dicionários", "pessoal", "atalho", "palavras", "aprendizado", "aprender"),
-        glyph = ModuGlyph.BOOK, lightBg = 0x240891B2, lightFg = 0xFF0E7490, darkBg = 0x3322D3EE, darkFg = 0xFF67E8F9,
-    ),
-    APPEARANCE(
-        route = "moduboard/appearance", group = "Visual e Layout do Teclado", title = "Aparência",
-        subtitle = "Temas do teclado, bordas e altura",
-        keywords = listOf("aparência", "tema", "claro", "escuro", "sistema", "cores", "bordas", "altura", "tamanho", "amoled"),
-        glyph = ModuGlyph.PALETTE, lightBg = 0x24D93870, lightFg = 0xFFB82358, darkBg = 0x33F472B6, darkFg = 0xFFF9A8D4,
-    ),
-    TOOLBAR(
-        route = "moduboard/toolbar", group = "Visual e Layout do Teclado", title = "Barra de Ferramentas",
-        subtitle = "Atalhos rápidos acima das teclas",
-        keywords = listOf("barra de ferramentas", "atalhos", "clipboard", "emojis", "desfazer", "refazer", "cursor", "uma mão"),
-        glyph = ModuGlyph.TOOLBAR, lightBg = 0x24E66100, lightFg = 0xFFC25100, darkBg = 0x33FB923C, darkFg = 0xFFFFBE6F,
-    ),
-    SECONDARY(
-        route = "moduboard/secondary", group = "Visual e Layout do Teclado", title = "Layouts secundários",
-        subtitle = "Linha numérica, teclas extras e emojis",
-        keywords = listOf("layouts secundários", "numérico", "linha numérica", "números", "símbolos", "emoji", "troca de idioma", "long press", "atraso"),
+    TYPING(
+        route = "moduboard/typing", group = "Escrita e Idiomas", title = "Digitação e Tamanho",
+        subtitle = "Altura, espaçamentos, fontes, linha numérica, som e vibração",
+        keywords = listOf("digitação", "tamanho", "altura", "espaçamento", "fonte", "teclas", "linha numérica", "números", "som", "volume", "vibração", "popup", "pop-up", "pressão prolongada", "hint", "dicas"),
         glyph = ModuGlyph.KEYBOARD, lightBg = 0x2426A269, lightFg = 0xFF1D7A4F, darkBg = 0x3357E389, darkFg = 0xFF8FF0A4,
     ),
+    CORRECTION(
+        route = "moduboard/correction", group = "Escrita e Idiomas", title = "Correção e Sugestões",
+        subtitle = "Autocorreção, regras de espaço, sugestões e corretor ortográfico",
+        keywords = listOf("correção", "autocorreção", "sugestões", "capitalização", "maiúscula", "ponto final", "espaço duplo", "espaço automático", "ofensivas", "backspace", "confiança", "pontuação", "corretor", "spell checker", "próxima palavra", "web"),
+        glyph = ModuGlyph.SPELL, lightBg = 0x246366F1, lightFg = 0xFF4F46E5, darkBg = 0x33818CF8, darkFg = 0xFFA5B4FC,
+    ),
+    APPEARANCE(
+        route = "moduboard/appearance", group = "Visual, Emojis e Barra", title = "Aparência e Temas",
+        subtitle = "Galeria, estúdio .modutheme, fundo, fontes e bordas",
+        keywords = listOf("aparência", "tema", "temas", "claro", "escuro", "sistema", "cores", "amoled", "modutheme", "estúdio", "galeria", "imagem de fundo", "fundo", "fonte personalizada", "borda", "ícones", "shift", "barra de navegação", "barra de espaço"),
+        glyph = ModuGlyph.PALETTE, lightBg = 0x24D93870, lightFg = 0xFFB82358, darkBg = 0x33F472B6, darkFg = 0xFFF9A8D4,
+    ),
+    EMOJIS(
+        route = "moduboard/emojis", group = "Visual, Emojis e Barra", title = "Emojis",
+        subtitle = "Central Emojibase offline, tom de pele, fontes e sugestões",
+        keywords = listOf("emoji", "emojis", "emojibase", "tom de pele", "pele", "recentes", "fonte de emoji", "descrições", "sugestões de emoji", "emoticon", "smiley"),
+        glyph = ModuGlyph.EMOJI, lightBg = 0x24F59E0B, lightFg = 0xFFB45309, darkBg = 0x33FBBF24, darkFg = 0xFFFDE68A,
+    ),
+    TOOLBAR(
+        route = "moduboard/toolbar", group = "Visual, Emojis e Barra", title = "Barra Superior",
+        subtitle = "Modo da barra, teclas fixadas e ocultação automática",
+        keywords = listOf("barra superior", "barra de ferramentas", "toolbar", "atalhos", "teclas", "fixadas", "fixar", "ocultar", "deslize", "direção", "teclado físico", "sugestões"),
+        glyph = ModuGlyph.TOOLBAR, lightBg = 0x24E66100, lightFg = 0xFFC25100, darkBg = 0x33FB923C, darkFg = 0xFFFFBE6F,
+    ),
     MODULES(
-        route = "moduboard/modules", group = "Visual e Layout do Teclado", title = "Módulos",
-        subtitle = "Extensões modulares do teclado",
-        keywords = listOf("módulos", "extensões", "gestos diagonais", "voz offline", "whisper", "dev", "terminal", "teclas gigantes", "calculadora", "pc sync"),
+        route = "moduboard/modules", group = "Módulos e Memória", title = "Módulos",
+        subtitle = "Dez extensões nativas do teclado",
+        keywords = listOf("módulos", "extensões", "calculadora", "dev", "terminal", "uma mão", "gestos", "voz", "whisper", "ia", "assistente", "clipboard", "área de transferência", "touchpad", "cursor", "split", "teclado dividido", "glide", "deslize"),
         glyph = ModuGlyph.BLOCKS, lightBg = 0x24FF6EA0, lightFg = 0xFFD93870, darkBg = 0x33FF6EA0, darkFg = 0xFFFF8BB3,
     ),
-    PREFERENCES(
-        route = "moduboard/preferences", group = "Preferências e Sistema", title = "Preferências",
-        subtitle = "Som, vibração e gestos de deslizar",
-        keywords = listOf("preferências", "som", "vibração", "vibrar", "háptico", "popup", "deslize", "glide", "barra de espaço", "cursor"),
-        glyph = ModuGlyph.SLIDERS, lightBg = 0x240D9488, lightFg = 0xFF0F766E, darkBg = 0x332DD4BF, darkFg = 0xFF5EEAD4,
+    MEMORY(
+        route = "moduboard/memory", group = "Módulos e Memória", title = "Dicionários e Memória",
+        subtitle = "Backup .modubackup, dicionário pessoal, .dict e modo anônimo",
+        keywords = listOf("dicionários", "memória", "backup", "modubackup", "restaurar", "exportar", "importar", "dicionário pessoal", "palavras", "atalho", "peso", "dict", "anônimo", "incógnito", "privacidade"),
+        glyph = ModuGlyph.BOOK, lightBg = 0x240891B2, lightFg = 0xFF0E7490, darkBg = 0x3322D3EE, darkFg = 0xFF67E8F9,
     ),
-    ADVANCED(
-        route = "moduboard/advanced", group = "Preferências e Sistema", title = "Avançado",
-        subtitle = "Backup, depuração e comportamento",
-        keywords = listOf("avançado", "backup", "exportar", "importar", "zip", "incógnito", "senha", "privacidade", "enter"),
-        glyph = ModuGlyph.WRENCH, lightBg = 0x2464748B, lightFg = 0xFF475569, darkBg = 0x3394A3B8, darkFg = 0xFFCBD5E1,
+    EXTRAS(
+        route = "moduboard/extras", group = "Extras e Sobre", title = "Extras",
+        subtitle = "Layouts avançados, ajustes finos de teclas e motor",
+        keywords = listOf("extras", "avançado", "layouts", "símbolos", "numpad", "d-pad", "popup", "tld", "moedas", "timestamp", "hardware", "url", "depuração", "debug", "dicionários dinâmicos", "contatos", "apps", "gesture library"),
+        glyph = ModuGlyph.SLIDERS, lightBg = 0x2464748B, lightFg = 0xFF475569, darkBg = 0x3394A3B8, darkFg = 0xFFCBD5E1,
     ),
     ABOUT(
-        route = "moduboard/about", group = "Preferências e Sistema", title = "Sobre",
-        subtitle = "Versão, licença open-source e créditos",
-        keywords = listOf("sobre", "versão", "licença", "open-source", "créditos", "gpl", "heliboard"),
+        route = "moduboard/about", group = "Extras e Sobre", title = "Sobre",
+        subtitle = "Versão, licença, créditos, GitHub e salvar log",
+        keywords = listOf("sobre", "versão", "licença", "open-source", "créditos", "gpl", "heliboard", "github", "log", "salvar log"),
         glyph = ModuGlyph.INFO, lightBg = 0x243584E4, lightFg = 0xFF2868B8, darkBg = 0x3362A0EA, darkFg = 0xFF7EB5F3,
     ),
 }

@@ -155,6 +155,30 @@ val MODU_MODULES = listOf(
         description = "Painel ✨ sobre o teclado para corrigir, reescrever, resumir e traduzir com a sua própria API Key.",
         accent = 0xFF8B5CF6,
     ),
+    ModuModuleMeta(
+        key = "clipboard",
+        title = "Área de Transferência",
+        description = "Histórico de cópias com fixados no topo, retenção configurável, imagens/arquivos e sugestões no teclado.",
+        accent = 0xFF0D9488,
+    ),
+    ModuModuleMeta(
+        key = "touchpad",
+        title = "Cursor e Touchpad",
+        description = "Deslizes da barra de espaço para mover o cursor, trocar idioma, abrir numérico/D-pad ou ativar o touchpad.",
+        accent = 0xFF0284C7,
+    ),
+    ModuModuleMeta(
+        key = "split",
+        title = "Teclado Dividido (Split)",
+        description = "Ativa o split em retrato, paisagem, dobrado e dobrado em paisagem, com espaçamento do divisor.",
+        accent = 0xFFEA580C,
+    ),
+    ModuModuleMeta(
+        key = "glide",
+        title = "Digitação por Deslize",
+        description = "Glide typing com trilha na cor do tema, prévia flutuante, gestos com frases e intervalo de digitação rápida.",
+        accent = 0xFF16A34A,
+    ),
 )
 
 /**
@@ -185,6 +209,64 @@ fun applyModuleEffects(context: Context, moduleKey: String, enabled: Boolean) {
         "ai" -> runCatching {
             helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload()
             helium314.keyboard.latin.moduboard.ai.ModuAiHost.closePanel()
+        }
+        // histórico de cópias do motor
+        "clipboard" -> {
+            context.prefs().edit {
+                putBoolean(
+                    helium314.keyboard.latin.settings.Settings.PREF_ENABLE_CLIPBOARD_HISTORY,
+                    enabled,
+                )
+            }
+            if (!enabled) {
+                context.prefs().edit {
+                    putBoolean(
+                        helium314.keyboard.latin.settings.Settings.PREF_SUGGEST_CLIPBOARD_CONTENT,
+                        false,
+                    )
+                }
+            }
+        }
+        // deslize horizontal da barra de espaço: move o cursor quando ligado
+        "touchpad" -> {
+            context.prefs().edit {
+                putString(
+                    helium314.keyboard.latin.settings.Settings.PREF_SPACE_HORIZONTAL_SWIPE,
+                    if (enabled) helium314.keyboard.keyboard.KeyboardActionListener.SwipeAction.MOVE_CURSOR.name
+                    else helium314.keyboard.keyboard.KeyboardActionListener.SwipeAction.NONE.name,
+                )
+            }
+        }
+        // split: liga em retrato por padrão ao ativar, desliga tudo ao desativar
+        "split" -> {
+            val keys = listOf(
+                helium314.keyboard.latin.settings.Settings.PREF_ENABLE_SPLIT_KEYBOARD,
+                helium314.keyboard.latin.settings.Settings.PREF_ENABLE_SPLIT_KEYBOARD_LANDSCAPE,
+                helium314.keyboard.latin.settings.Settings.PREF_ENABLE_SPLIT_KEYBOARD_FOLDED,
+                helium314.keyboard.latin.settings.Settings.PREF_ENABLE_SPLIT_KEYBOARD_FOLDED_LANDSCAPE,
+            )
+            context.prefs().edit {
+                if (enabled) {
+                    putBoolean(helium314.keyboard.latin.settings.Settings.PREF_ENABLE_SPLIT_KEYBOARD, true)
+                } else {
+                    keys.forEach { putBoolean(it, false) }
+                }
+            }
+            runCatching {
+                helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload()
+            }
+        }
+        // glide typing depende da biblioteca de gestos presente no APK
+        "glide" -> {
+            context.prefs().edit {
+                putBoolean(
+                    helium314.keyboard.latin.settings.Settings.PREF_GESTURE_INPUT,
+                    enabled && helium314.keyboard.latin.utils.JniUtils.sHaveGestureLib,
+                )
+            }
+            runCatching {
+                helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload()
+            }
         }
     }
 }

@@ -426,3 +426,46 @@ Fork do HeliBoard (GPL-3.0). O README original está em
 `docs/HELIBOARD-README.md`; o código herdado mantém os avisos de licença
 originais (`LICENSE`, `LICENSE-Apache-2.0`, `LICENSE-CC-BY-SA-4.0`).
 Alterações do ModuBoard: identidade, ícone, cores e empacotamento.
+
+## Fase 9 — Configurações unificadas + central de emojis Emojibase (v1.1.0)
+
+O menu legado do HeliBoard saiu da Home: **não existe mais "Todas as configurações
+do HeliBoard"** e nenhuma rota abre as telas antigas. Todo ajuste vive no app
+Compose do ModuBoard, com o mesmo Adwaita escuro/claro.
+
+### Home e telas
+
+- **Escrita e Idiomas:** Idiomas, Digitação e Tamanho, Correção e Sugestões.
+- **Visual, Emojis e Barra:** Aparência e Temas, Emojis, Barra Superior.
+- **Módulos e Memória:** 10 módulos, Dicionários e Memória.
+- **Extras e Sobre:** três seções expansíveis (Layouts Avançados, Ajustes Finos
+  de Teclas, Motor e Depuração) e a tela Sobre com versão, licença, créditos,
+  GitHub e **Salvar log**.
+- A **busca** (lupa no topo) indexa Home, os 10 módulos e todos os itens de
+  Extras, abrindo a tela nativa correspondente.
+- A **Coleta de Dados de Gestos** foi descartada de vez (sem tela, sem diálogo).
+
+### Módulos
+
+Além dos seis da v1.0.x (Calculadora, Fileira Dev, Uma Mão, Gestos Diagonais,
+Voz Offline e Assistente de IA), entraram **Área de Transferência**, **Cursor e
+Touchpad**, **Teclado Dividido** e **Digitação por Deslize** — todos ligados às
+preferências reais do motor e desligados por padrão.
+
+### Emojibase offline
+
+`tools/build_emojibase.py` baixa o `emojibase-data` (pt/en compact + shortcodes)
+e gera `app/src/main/assets/emojibase/emojibase.json` com ~1.900 emojis
+(emoji, hexcode, label PT/EN, tags, grupo e variantes de tom de pele).
+
+O painel de emojis do teclado (`ModuEmojiPanel`/`ModuEmojiHost`) substitui a
+`EmojiPalettesView` com:
+
+- busca offline sem acento em PT-BR e EN (`coracao` → ❤️, `risada` → 😂, `fire` → 🔥);
+- abas de categorias + **Recentes** persistidos (`moduboard_emoji_recents`);
+- popup de tons de pele no toque longo, respeitando o tom padrão configurado;
+- rodapé `ABC`/`⌫` sempre acima da barra de gestos e cores herdadas do tema
+  (Padrão, AMOLED, Material Dinâmico e `.modutheme`).
+
+Com **Sugestões de emojis** ligadas, o painel abre já filtrado pela palavra antes
+do cursor usando o mesmo índice offline.

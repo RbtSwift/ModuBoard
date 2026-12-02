@@ -16,36 +16,23 @@ import androidx.navigation.compose.rememberNavController
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
 import helium314.keyboard.latin.settings.getTransitionAnimationScale
-import helium314.keyboard.settings.screens.AboutScreen
-import helium314.keyboard.settings.screens.AdvancedSettingsScreen
-import helium314.keyboard.settings.screens.AppearanceScreen
-import helium314.keyboard.settings.screens.ColorsScreen
-import helium314.keyboard.settings.screens.DebugScreen
 import helium314.keyboard.settings.screens.DictionaryScreen
-import helium314.keyboard.settings.screens.GestureTypingScreen
 import helium314.keyboard.settings.screens.LanguageScreen
-import helium314.keyboard.settings.screens.MainSettingsScreen
 import helium314.keyboard.settings.screens.PersonalDictionariesScreen
 import helium314.keyboard.settings.screens.PersonalDictionaryScreen
-import helium314.keyboard.settings.screens.PreferencesScreen
-import helium314.keyboard.settings.screens.SecondaryLayoutScreen
 import helium314.keyboard.settings.screens.SubtypeScreen
-import helium314.keyboard.settings.screens.TextCorrectionScreen
-import helium314.keyboard.settings.screens.ToolbarScreen
-import helium314.keyboard.settings.screens.gesturedata.GestureDataScreen
-import helium314.keyboard.settings.screens.gesturedata.ReviewScreen
 import helium314.keyboard.settings.moduboard.ModuAboutScreen
-import helium314.keyboard.settings.moduboard.ModuAdvancedScreen
 import helium314.keyboard.settings.moduboard.ModuAppearanceScreen
 import helium314.keyboard.settings.moduboard.ModuBoardHomeScreen
 import helium314.keyboard.settings.moduboard.ModuCategory
 import helium314.keyboard.settings.moduboard.ModuCorrectionScreen
-import helium314.keyboard.settings.moduboard.ModuDictionariesScreen
+import helium314.keyboard.settings.moduboard.ModuEmojiScreen
+import helium314.keyboard.settings.moduboard.ModuExtrasScreen
 import helium314.keyboard.settings.moduboard.ModuLanguagesScreen
+import helium314.keyboard.settings.moduboard.ModuMemoryScreen
 import helium314.keyboard.settings.moduboard.ModuModulesScreen
-import helium314.keyboard.settings.moduboard.ModuPreferencesScreen
-import helium314.keyboard.settings.moduboard.ModuSecondaryScreen
 import helium314.keyboard.settings.moduboard.ModuToolbarScreen
+import helium314.keyboard.settings.moduboard.ModuTypingScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -77,137 +64,70 @@ fun SettingsNavHost(
         popEnterTransition = { slideInHorizontally(initialOffsetX = { -it * dir }, animationSpec = animation) },
         popExitTransition = { slideOutHorizontally(targetOffsetX = { +it * dir }, animationSpec = animation) }
     ) {
-        /* ---- ModuBoard (Fase 2): tela inicial e as 10 subtelas portadas do protótipo ---- */
+        /* ---- ModuBoard: Home + 10 telas nativas (nenhuma tela legada do HeliBoard) ---- */
         composable(ModuDestination.Home) {
-            ModuBoardHomeScreen(
-                onOpenCategory = { navController.navigate(it.route) },
-                onOpenFullSettings = { navController.navigate(SettingsDestination.Settings) },
-            )
+            ModuBoardHomeScreen(onOpenCategory = { navController.navigate(it.route) })
         }
         composable(ModuCategory.LANGUAGES.route) {
             ModuLanguagesScreen(
                 onBack = ::goBack,
-                onOpenFullLanguages = { navController.navigate(SettingsDestination.Languages) },
+                onManageLanguages = { navController.navigate(SettingsDestination.Languages) },
             )
+        }
+        composable(ModuCategory.TYPING.route) {
+            ModuTypingScreen(onBack = ::goBack)
         }
         composable(ModuCategory.CORRECTION.route) {
             ModuCorrectionScreen(onBack = ::goBack)
         }
-        composable(ModuCategory.DICTIONARIES.route) {
-            ModuDictionariesScreen(
-                onBack = ::goBack,
-                onOpenPersonalDictionaries = { navController.navigate(SettingsDestination.PersonalDictionaries) },
-            )
-        }
         composable(ModuCategory.APPEARANCE.route) {
             ModuAppearanceScreen(onBack = ::goBack)
         }
-        composable(ModuCategory.TOOLBAR.route) {
-            ModuToolbarScreen(
-                onBack = ::goBack,
-                onOpenFullToolbar = { navController.navigate(SettingsDestination.Toolbar) },
-            )
+        composable(ModuCategory.EMOJIS.route) {
+            ModuEmojiScreen(onBack = ::goBack)
         }
-        composable(ModuCategory.SECONDARY.route) {
-            ModuSecondaryScreen(onBack = ::goBack)
+        composable(ModuCategory.TOOLBAR.route) {
+            ModuToolbarScreen(onBack = ::goBack)
         }
         composable(ModuCategory.MODULES.route) {
             ModuModulesScreen(onBack = ::goBack)
         }
-        composable(ModuCategory.PREFERENCES.route) {
-            ModuPreferencesScreen(onBack = ::goBack)
-        }
-        composable(ModuCategory.ADVANCED.route) {
-            ModuAdvancedScreen(
+        composable(ModuCategory.MEMORY.route) {
+            ModuMemoryScreen(
                 onBack = ::goBack,
-                onOpenFullSettings = { navController.navigate(SettingsDestination.Settings) },
-                onOpenHeliAdvanced = { navController.navigate(SettingsDestination.Advanced) },
-                onOpenMemoryBackup = { navController.navigate(ModuCategory.DICTIONARIES.route) },
+                onOpenPersonalDictionaries = { navController.navigate(SettingsDestination.PersonalDictionaries) },
+                onOpenDictionaries = { navController.navigate(SettingsDestination.Dictionaries) },
             )
+        }
+        composable(ModuCategory.EXTRAS.route) {
+            ModuExtrasScreen(onBack = ::goBack)
         }
         composable(ModuCategory.ABOUT.route) {
-            ModuAboutScreen(
-                onBack = ::goBack,
-                onOpenHeliAbout = { navController.navigate(SettingsDestination.About) },
-            )
+            ModuAboutScreen(onBack = ::goBack)
         }
 
-        composable(SettingsDestination.Settings) {
-            MainSettingsScreen(
-                onClickAbout = { navController.navigate(SettingsDestination.About) },
-                onClickTextCorrection = { navController.navigate(SettingsDestination.TextCorrection) },
-                onClickPreferences = { navController.navigate(SettingsDestination.Preferences) },
-                onClickToolbar = { navController.navigate(SettingsDestination.Toolbar) },
-                onClickGestureTyping = { navController.navigate(SettingsDestination.GestureTyping) },
-                onClickDataGathering = { navController.navigate(SettingsDestination.DataGathering) },
-                onClickAdvanced = { navController.navigate(SettingsDestination.Advanced) },
-                onClickAppearance = { navController.navigate(SettingsDestination.Appearance) },
-                onClickLanguage = { navController.navigate(SettingsDestination.Languages) },
-                onClickLayouts = { navController.navigate(SettingsDestination.Layouts) },
-                onClickDictionaries = { navController.navigate(SettingsDestination.Dictionaries) },
+        /* ---- Editores de dados (idiomas, dicionário pessoal e .dict) ---- */
+        composable(SettingsDestination.Languages) {
+            LanguageScreen(onClickBack = ::goBack)
+        }
+        composable(SettingsDestination.Subtype + "{subtype}") {
+            SubtypeScreen(
+                initialSubtype = it.arguments?.getString("subtype")!!.toSettingsSubtype(),
                 onClickBack = ::goBack,
-            )
-        }
-        composable(SettingsDestination.About) {
-            AboutScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.TextCorrection) {
-            TextCorrectionScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.Preferences) {
-            PreferencesScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.Toolbar) {
-            ToolbarScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.GestureTyping) {
-            GestureTypingScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.DataGathering) {
-            GestureDataScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.DataReview) {
-            ReviewScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.Advanced) {
-            AdvancedSettingsScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.Debug) {
-            DebugScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.Appearance) {
-            AppearanceScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.PersonalDictionary + "{locale}") {
-            val locale = it.arguments?.getString("locale")?.takeIf { loc -> loc.isNotBlank() }?.constructLocale()
-            PersonalDictionaryScreen(
-                onClickBack = ::goBack,
-                locale = locale
             )
         }
         composable(SettingsDestination.PersonalDictionaries) {
             PersonalDictionariesScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Languages) {
-            LanguageScreen(onClickBack = ::goBack)
+        composable(SettingsDestination.PersonalDictionary + "{locale}") {
+            val locale = it.arguments?.getString("locale")?.takeIf { loc -> loc.isNotBlank() }?.constructLocale()
+            PersonalDictionaryScreen(onClickBack = ::goBack, locale = locale)
         }
         composable(SettingsDestination.Dictionaries) {
             DictionaryScreen(onClickBack = ::goBack)
         }
-        composable(SettingsDestination.Layouts) {
-            SecondaryLayoutScreen(onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.Colors + "{theme}") {
-            ColorsScreen(isNight = false, theme = it.arguments?.getString("theme"), onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.ColorsNight + "{theme}") {
-            ColorsScreen(isNight = true, theme = it.arguments?.getString("theme"), onClickBack = ::goBack)
-        }
-        composable(SettingsDestination.Subtype + "{subtype}") {
-            SubtypeScreen(initialSubtype = it.arguments?.getString("subtype")!!.toSettingsSubtype(), onClickBack = ::goBack)
-        }
     }
-    if (target.value != SettingsDestination.Settings/* && target.value != navController.currentBackStackEntry?.destination?.route*/)
+    if (target.value != SettingsDestination.Settings)
         navController.navigate(route = target.value)
 }
 
@@ -215,26 +135,26 @@ object ModuDestination {
     const val Home = "moduboard_home"
 }
 
+/**
+ * Rotas de detalhe (editores de dados) usadas pelos `navigateTo` internos do motor.
+ * As antigas telas de configuração do HeliBoard não têm mais rota.
+ */
 object SettingsDestination {
+    /** Rota vazia: usada apenas como "nenhum destino pendente" pelo fluxo de navegação. */
     const val Settings = "settings"
-    const val About = "about"
-    const val TextCorrection = "text_correction"
-    const val Preferences = "preferences"
-    const val Toolbar = "toolbar"
-    const val GestureTyping = "gesture_typing"
-    const val DataGathering = "data_gathering" // remove when data gathering phase is done (end of 2026 latest)
-    const val DataReview = "data_review" // remove when data gathering phase is done (end of 2026 latest)
-    const val Advanced = "advanced"
-    const val Debug = "debug"
-    const val Appearance = "appearance"
-    const val Colors = "colors/"
-    const val ColorsNight = "colors_night/"
     const val PersonalDictionaries = "personal_dictionaries"
     const val PersonalDictionary = "personal_dictionary/"
     const val Languages = "languages"
     const val Subtype = "subtype/"
-    const val Layouts = "layouts"
     const val Dictionaries = "dictionaries"
+
+    // Rotas de editores usados por diálogos internos do motor. Não fazem parte da
+    // navegação do ModuBoard; existem só para manter os diálogos compilando.
+    const val Colors = "colors/"
+    const val ColorsNight = "colors_night/"
+    const val Debug = "debug"
+    const val DataGathering = "data_gathering"
+    const val DataReview = "data_review"
     val navTarget = MutableStateFlow(Settings)
 
     private val navScope = CoroutineScope(Dispatchers.Default)

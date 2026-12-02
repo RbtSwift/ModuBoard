@@ -711,6 +711,7 @@ public class LatinIME extends InputMethodService implements
         helium314.keyboard.latin.moduboard.ModuBoardBridge.INSTANCE.detach();
         helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.INSTANCE.detach();
         helium314.keyboard.latin.moduboard.ai.ModuAiHost.INSTANCE.detach();
+        helium314.keyboard.latin.moduboard.emoji.ModuEmojiHost.INSTANCE.detach();
         helium314.keyboard.latin.moduboard.voice.ModuWhisperEngine.INSTANCE.release();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
@@ -1281,7 +1282,17 @@ public class LatinIME extends InputMethodService implements
 
         outInsets.contentTopInsets = visibleTopY;
         outInsets.visibleTopInsets = visibleTopY;
+        // ModuBoard: o painel de emojis ocupa toda a janela do IME; sem isso o topo
+        // (barra de busca) ficaria fora da região tocável e os toques iriam para o app.
+        if (helium314.keyboard.latin.moduboard.emoji.ModuEmojiHost.INSTANCE.isOpen()) {
+            outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION;
+            outInsets.touchableRegion.set(0, 0, inputHeightWidth(), inputHeight + EXTENDED_TOUCHABLE_REGION_HEIGHT);
+        }
         mInsetsUpdater.setInsets(outInsets);
+    }
+
+    private int inputHeightWidth() {
+        return mInputView == null ? 0 : mInputView.getWidth();
     }
 
     public void startShowingInputView(final boolean needsToLoadKeyboard) {

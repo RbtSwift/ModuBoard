@@ -52,6 +52,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
@@ -101,7 +103,6 @@ fun setModuThemeMode(context: Context, mode: String) {
 @Composable
 fun ModuBoardHomeScreen(
     onOpenCategory: (ModuCategory) -> Unit,
-    onOpenFullSettings: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val c = moduColors()
@@ -123,13 +124,7 @@ fun ModuBoardHomeScreen(
     val enabledSubtypes = SubtypeSettings.getEnabledSubtypes(true)
     val modulesActive = remember(refreshTick) { activeModuleCount(ctx) }
 
-    val results = remember(query) {
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) emptyList() else ModuCategory.entries.filter { cat ->
-            cat.title.lowercase().contains(q) || cat.subtitle.lowercase().contains(q) ||
-                cat.group.lowercase().contains(q) || cat.keywords.any { it.contains(q) }
-        }
-    }
+    val results = remember(query) { ModuSearchIndex.search(query) }
 
     Column(
         Modifier
@@ -169,6 +164,9 @@ fun ModuBoardHomeScreen(
                     .clickable {
                         searchOpen = !searchOpen
                         if (!searchOpen) query = ""
+                    }
+                    .semantics {
+                        contentDescription = if (searchOpen) "Fechar busca" else "Buscar configurações"
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -236,16 +234,20 @@ fun ModuBoardHomeScreen(
                         }
                     } else {
                         ModuGroup(title = "Resultados para \"${query.trim()}\" (${results.size})") {
-                            results.forEachIndexed { index, cat ->
+                            results.forEachIndexed { index, item ->
+                                val category = ModuCategory.entries.firstOrNull { it.route == item.route }
                                 ModuActionRow(
-                                    title = cat.title,
-                                    subtitle = "${cat.group} · ${cat.subtitle}",
+                                    title = item.title,
+                                    subtitle = item.screen,
                                     onClick = {
                                         searchOpen = false
                                         query = ""
-                                        onOpenCategory(cat)
+                                        if (category != null) onOpenCategory(category)
                                     },
-                                    leading = { ModuCategoryIcon(cat) },
+                                    leading = {
+                                        if (category != null) ModuCategoryIcon(category)
+                                        else ModuColoredDot(c.accent, glyph = ModuGlyph.SLIDERS)
+                                    },
                                     showDivider = index < results.size - 1,
                                 )
                             }
@@ -271,84 +273,62 @@ fun ModuBoardHomeScreen(
                     )
 
                     ModuGroup(title = "Escrita e Idiomas") {
-                        ModuActionRow(
-                            title = "Idiomas & Layouts",
-                            subtitle = enabledLanguagesSummary(),
-                            onClick = { onOpenCategory(ModuCategory.LANGUAGES) },
-                            leading = { ModuCategoryIcon(ModuCategory.LANGUAGES) },
-                        )
-                        ModuActionRow(
-                            title = "Correção de texto",
-                            subtitle = "Autocorreção, sugestões e capitalização",
-                            onClick = { onOpenCategory(ModuCategory.CORRECTION) },
-                            leading = { ModuCategoryIcon(ModuCategory.CORRECTION) },
-                        )
-                        ModuActionRow(
-                            title = "Dicionários",
-                            subtitle = "Dicionário pessoal e aprendizado",
-                            onClick = { onOpenCategory(ModuCategory.DICTIONARIES) },
-                            leading = { ModuCategoryIcon(ModuCategory.DICTIONARIES) },
-                            showDivider = false,
-                        )
+                        listOf(ModuCategory.LANGUAGES, ModuCategory.TYPING, ModuCategory.CORRECTION)
+                            .forEachIndexed { index, cat ->
+                                ModuActionRow(
+                                    title = cat.title,
+                                    subtitle = cat.subtitle,
+                                    onClick = { onOpenCategory(cat) },
+                                    leading = { ModuCategoryIcon(cat) },
+                                    showDivider = index < 2,
+                                )
+                            }
                     }
 
-                    ModuGroup(title = "Visual e Layout do Teclado") {
+                    ModuGroup(title = "Visual, Emojis e Barra") {
+                        listOf(ModuCategory.APPEARANCE, ModuCategory.EMOJIS, ModuCategory.TOOLBAR)
+                            .forEachIndexed { index, cat ->
+                                ModuActionRow(
+                                    title = cat.title,
+                                    subtitle = cat.subtitle,
+                                    onClick = { onOpenCategory(cat) },
+                                    leading = { ModuCategoryIcon(cat) },
+                                    showDivider = index < 2,
+                                )
+                            }
+                    }
+
+                    ModuGroup(title = "Módulos e Memória") {
                         ModuActionRow(
-                            title = "Aparência",
-                            subtitle = "Temas do teclado, bordas e altura",
-                            onClick = { onOpenCategory(ModuCategory.APPEARANCE) },
-                            leading = { ModuCategoryIcon(ModuCategory.APPEARANCE) },
-                        )
-                        ModuActionRow(
-                            title = "Barra de Ferramentas",
-                            subtitle = "Atalhos rápidos acima das teclas",
-                            onClick = { onOpenCategory(ModuCategory.TOOLBAR) },
-                            leading = { ModuCategoryIcon(ModuCategory.TOOLBAR) },
-                        )
-                        ModuActionRow(
-                            title = "Layouts secundários",
-                            subtitle = "Linha numérica, teclas extras e emojis",
-                            onClick = { onOpenCategory(ModuCategory.SECONDARY) },
-                            leading = { ModuCategoryIcon(ModuCategory.SECONDARY) },
-                        )
-                        ModuActionRow(
-                            title = "Módulos",
+                            title = ModuCategory.MODULES.title,
                             subtitle = "$modulesActive de ${MODU_MODULES.size} módulos ativos",
                             onClick = { onOpenCategory(ModuCategory.MODULES) },
                             leading = { ModuCategoryIcon(ModuCategory.MODULES) },
+                        )
+                        ModuActionRow(
+                            title = ModuCategory.MEMORY.title,
+                            subtitle = ModuCategory.MEMORY.subtitle,
+                            onClick = { onOpenCategory(ModuCategory.MEMORY) },
+                            leading = { ModuCategoryIcon(ModuCategory.MEMORY) },
                             showDivider = false,
                         )
                     }
 
-                    ModuGroup(title = "Preferências e Sistema") {
+                    ModuGroup(title = "Extras e Sobre") {
                         ModuActionRow(
-                            title = "Preferências",
-                            subtitle = "Som, vibração e gestos de deslizar",
-                            onClick = { onOpenCategory(ModuCategory.PREFERENCES) },
-                            leading = { ModuCategoryIcon(ModuCategory.PREFERENCES) },
+                            title = ModuCategory.EXTRAS.title,
+                            subtitle = ModuCategory.EXTRAS.subtitle,
+                            onClick = { onOpenCategory(ModuCategory.EXTRAS) },
+                            leading = { ModuCategoryIcon(ModuCategory.EXTRAS) },
                         )
                         ModuActionRow(
-                            title = "Avançado",
-                            subtitle = "Backup, depuração e comportamento",
-                            onClick = { onOpenCategory(ModuCategory.ADVANCED) },
-                            leading = { ModuCategoryIcon(ModuCategory.ADVANCED) },
-                        )
-                        ModuActionRow(
-                            title = "Sobre",
-                            subtitle = "Versão, licença open-source e créditos",
+                            title = ModuCategory.ABOUT.title,
+                            subtitle = ModuCategory.ABOUT.subtitle,
                             onClick = { onOpenCategory(ModuCategory.ABOUT) },
                             leading = { ModuCategoryIcon(ModuCategory.ABOUT) },
                             showDivider = false,
                         )
                     }
-
-                    ModuActionRow(
-                        title = "Todas as configurações do HeliBoard",
-                        subtitle = "Telas originais: gestos, dicionários, layouts, depuração",
-                        onClick = onOpenFullSettings,
-                        leading = { ModuColoredDot(Color(0xFF64748B), glyph = ModuGlyph.SLIDERS) },
-                        showDivider = false,
-                    )
                 }
             }
         }
