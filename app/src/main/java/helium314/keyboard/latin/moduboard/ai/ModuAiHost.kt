@@ -113,6 +113,7 @@ object ModuAiHost {
             ui,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height),
         )
+        ui.fitToNavigationBar()
         frame.requestLayout()
     }
 

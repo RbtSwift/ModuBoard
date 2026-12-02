@@ -58,21 +58,9 @@ class ModuAiPanel(
     init {
         orientation = VERTICAL
         setBackgroundColor(panelBackground)
-        setPadding(dp(16), dp(10), dp(16), dp(10))
-        // a janela do IME vai até a barra de navegação: sem isso os botões ficam
-        // embaixo da pílula de gestos e o "Copiar" aparece cortado
-        setOnApplyWindowInsetsListener { view, insets ->
-            val navBottom =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    insets.getInsets(WindowInsets.Type.navigationBars()).bottom
-                } else {
-                    @Suppress("DEPRECATION") insets.systemWindowInsetBottom
-                }
-            // 24dp de folga: a barra de navegação desenha o atalho de troca de teclado
-            // no canto inferior direito, em cima do botão "Copiar"
-            view.setPadding(dp(16), dp(10), dp(16), dp(10) + maxOf(navBottom, dp(24)))
-            insets
-        }
+        setPadding(dp(16), dp(32), dp(16), dp(10))
+        // a janela do IME vai até a barra de navegação: sem isso os botões caem em cima
+        // da área de gestos e o toque é do sistema, não do painel
         requestApplyInsets()
 
         val header = LinearLayout(context).apply {
@@ -164,7 +152,9 @@ class ModuAiPanel(
 
         actionsRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
-            gravity = Gravity.END
+            // alinhado à esquerda: o atalho de troca de teclado do sistema fica no
+            // canto inferior direito e cobria o botão "Copiar"
+            gravity = Gravity.START
             setPadding(0, dp(6), 0, 0)
             visibility = GONE
         }
@@ -175,6 +165,26 @@ class ModuAiPanel(
     }
 
     // ------------------------------------------------------------------ API do host
+
+    /**
+     * Reserva o espaço da barra de navegação embaixo do painel. O listener de insets nem
+     * sempre é chamado dentro da janela do IME, então calculamos também pelo recurso do
+     * sistema e usamos o maior valor encontrado.
+     */
+    fun fitToNavigationBar() {
+        post {
+            val fromInsets =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    rootWindowInsets?.getInsets(WindowInsets.Type.navigationBars())?.bottom ?: 0
+                } else {
+                    @Suppress("DEPRECATION") rootWindowInsets?.systemWindowInsetBottom ?: 0
+                }
+            val system = android.content.res.Resources.getSystem()
+            val id = system.getIdentifier("navigation_bar_height", "dimen", "android")
+            val fromResource = if (id > 0) system.getDimensionPixelSize(id) else 0
+            setPadding(dp(16), dp(32), dp(16), dp(10) + maxOf(fromInsets, fromResource, dp(24)))
+        }
+    }
 
     fun setPrompts(quick: List<ModuAiAction>, prompts: List<ModuAiPrompt>) {
         chipsRow.removeAllViews()

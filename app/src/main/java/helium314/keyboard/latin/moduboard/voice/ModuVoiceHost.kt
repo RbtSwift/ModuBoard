@@ -98,6 +98,7 @@ object ModuVoiceHost {
             panel,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height),
         )
+        panel.fitToNavigationBar()
         frame.requestLayout()
     }
 

@@ -29,6 +29,25 @@ class ModuVoicePanel(
     private val onOpenSettings: () -> Unit,
 ) : LinearLayout(context) {
 
+    /**
+     * Reserva o espaço da barra de navegação embaixo do painel. O listener de insets nem
+     * sempre é chamado dentro da janela do IME; o recurso do sistema serve de reserva.
+     */
+    fun fitToNavigationBar() {
+        post {
+            val fromInsets =
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    rootWindowInsets?.getInsets(android.view.WindowInsets.Type.navigationBars())?.bottom ?: 0
+                } else {
+                    @Suppress("DEPRECATION") rootWindowInsets?.systemWindowInsetBottom ?: 0
+                }
+            val system = android.content.res.Resources.getSystem()
+            val id = system.getIdentifier("navigation_bar_height", "dimen", "android")
+            val fromResource = if (id > 0) system.getDimensionPixelSize(id) else 0
+            setPadding(dp(18), dp(34), dp(18), dp(16) + maxOf(fromInsets, fromResource, dp(24)))
+        }
+    }
+
     private val titleView: TextView
     private val elapsedView: TextView
     private val statusView: TextView
@@ -41,18 +60,7 @@ class ModuVoicePanel(
         orientation = VERTICAL
         gravity = Gravity.CENTER_VERTICAL
         setBackgroundColor(background)
-        setPadding(dp(18), dp(14), dp(18), dp(16))
-        // janela do IME até a barra de navegação: evita botões sob a pílula de gestos
-        setOnApplyWindowInsetsListener { view, insets ->
-            val navBottom =
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                    insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
-                } else {
-                    @Suppress("DEPRECATION") insets.systemWindowInsetBottom
-                }
-            view.setPadding(dp(18), dp(14), dp(18), dp(16) + navBottom)
-            insets
-        }
+        setPadding(dp(18), dp(34), dp(18), dp(16))
         requestApplyInsets()
 
         val header = LinearLayout(context).apply {

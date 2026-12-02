@@ -359,7 +359,13 @@ ligados expuseram quatro defeitos, corrigidos nesta versão (`versionCode 10`):
   (`ic_modu_mic`, `ic_modu_sparkle`) tingidos com o `accent` do tema ativo.
 - **Fileira Dev sem saída**: com a fileira aberta a barra (e o botão `Dev`)
   ficava escondida, prendendo o usuário. A fileira ganhou uma tecla `✕` de saída.
-- Folga inferior nos painéis para não ficar sob o atalho de troca de teclado.
+- **Rodapé dos painéis sob a barra de gestos**: os botões (`Copiar`, `Concluir`)
+  caíam na área da barra de navegação e o toque era do sistema. O painel agora
+  reserva o espaço da barra de navegação (insets + recurso do sistema) e a linha
+  de ações ficou alinhada à esquerda, longe do atalho de troca de teclado.
+- **Cabeçalho fora da área tocável**: o `✕` ficava acima do topo do frame do
+  teclado e não recebia toque. O conteúdo do painel desceu para dentro da janela
+  do IME.
 
 Também validados em runtime nesta versão: download do `ggml-tiny-q5_1.bin` com
 barra de progresso real; `libmoduwhisper.so` carregando e transcrevendo sem
