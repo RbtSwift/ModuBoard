@@ -17,7 +17,6 @@ import helium314.keyboard.latin.settings.Settings
  * destaque usa o accent do ModuBoard.
  */
 object ModuCornerHints {
-    private const val ACCENT = 0xFFFF6EA0.toInt()
     private const val HINT_ALPHA = 0x70
     private const val ACTIVE_BG_ALPHA = 0x33
 
@@ -36,6 +35,8 @@ object ModuCornerHints {
         val margin = (height * 0.08f).coerceIn(2f, 6f)
         val showHints = ModuCorners.hintsVisible()
         val baseColor = Settings.getValues().mColors.get(ColorType.KEY_TEXT)
+        // accent do tema ativo (Enter, Ctrl/Alt armados, rastro e destaques)
+        val accent = Settings.getValues().mColors.get(ColorType.ACTION_KEY_BACKGROUND)
         val softColor = (baseColor and 0x00FFFFFF) or (HINT_ALPHA shl 24)
 
         paint.reset()
@@ -54,7 +55,7 @@ object ModuCornerHints {
             val x = if (atLeft) margin else width - margin
 
             if (active) {
-                paint.setColor((ACCENT and 0x00FFFFFF) or (ACTIVE_BG_ALPHA shl 24))
+                paint.setColor((accent and 0x00FFFFFF) or (ACTIVE_BG_ALPHA shl 24))
                 val textWidth = paint.measureText(label)
                 val left = if (atLeft) x - 2f else x - textWidth - 2f
                 val top = baseline - textSize
@@ -62,7 +63,7 @@ object ModuCornerHints {
                     RectF(left - 2f, top - 1f, left + textWidth + 4f, baseline + 2f),
                     4f, 4f, paint,
                 )
-                paint.setColor(ACCENT)
+                paint.setColor(accent)
             } else {
                 paint.setColor(softColor)
             }

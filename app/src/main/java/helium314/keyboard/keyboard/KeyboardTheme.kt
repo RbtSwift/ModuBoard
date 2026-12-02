@@ -147,7 +147,9 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
                 prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
             val themeStyle = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE)
 
-            return getThemeColors(themeName!!, themeStyle!!, context, prefs, isNight)
+            val colors = getThemeColors(themeName!!, themeStyle!!, context, prefs, isNight)
+            // ModuBoard (Fase 8): o tema ativo redefine paleta, forma das teclas e gradiente
+            return helium314.keyboard.latin.moduboard.theme.ModuThemeEngine.wrap(context, colors)
         }
 
         private fun getThemeColors(themeName: String, themeStyle: String, context: Context, prefs: SharedPreferences, isNight: Boolean): Colors {

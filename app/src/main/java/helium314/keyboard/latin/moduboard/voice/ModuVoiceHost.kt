@@ -73,6 +73,7 @@ object ModuVoiceHost {
             context = context,
             background = colors.get(ColorType.STRIP_BACKGROUND),
             textColor = colors.get(ColorType.KEY_TEXT),
+            accent = helium314.keyboard.latin.moduboard.theme.ModuThemeEngine.accentOf(colors),
             onCancel = { closePanel() },
             onFinish = { finishCapture() },
             onOpenSettings = {

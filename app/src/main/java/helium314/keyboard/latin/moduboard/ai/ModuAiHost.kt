@@ -84,6 +84,7 @@ object ModuAiHost {
             context = context,
             panelBackground = colors.get(ColorType.STRIP_BACKGROUND),
             textColor = colors.get(ColorType.KEY_TEXT),
+            accent = helium314.keyboard.latin.moduboard.theme.ModuThemeEngine.accentOf(colors),
             onClose = { closePanel() },
             onQuickAction = { action -> run(action.label, action.instruction) },
             onPrompt = { prompt -> run(prompt.label, prompt.instruction) },

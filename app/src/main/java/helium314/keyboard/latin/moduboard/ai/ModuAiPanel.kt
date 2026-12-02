@@ -25,6 +25,8 @@ class ModuAiPanel(
     context: Context,
     private val panelBackground: Int,
     private val textColor: Int,
+    /** Accent do tema ativo (Fase 8); substitui o rosa fixo. */
+    private val accent: Int,
     private val onClose: () -> Unit,
     private val onQuickAction: (ModuAiAction) -> Unit,
     private val onPrompt: (ModuAiPrompt) -> Unit,
@@ -35,7 +37,6 @@ class ModuAiPanel(
     private val onPasteCommand: () -> String?,
 ) : LinearLayout(context) {
 
-    private val accent = ACCENT
     private val errorColor = 0xFFE01B24.toInt()
 
     private val chipsScroll: HorizontalScrollView
@@ -378,7 +379,4 @@ class ModuAiPanel(
         ).apply { marginStart = dp(8) }
     }
 
-    private companion object {
-        const val ACCENT = 0xFFFF6EA0.toInt()
-    }
 }

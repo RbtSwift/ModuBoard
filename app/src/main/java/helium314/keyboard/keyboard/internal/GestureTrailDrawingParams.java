@@ -37,10 +37,12 @@ final class GestureTrailDrawingParams {
 
     public GestureTrailDrawingParams(final TypedArray mainKeyboardViewAttr) {
         mTrailColor = Settings.getValues().mColors.get(ColorType.GESTURE_TRAIL);
+        // Fase 8: o tema do ModuBoard pode engrossar/afinar o rastro do swipe
+        final float trailScale = helium314.keyboard.latin.moduboard.theme.ModuThemeEngine.trailScale();
         mTrailStartWidth = mainKeyboardViewAttr.getDimension(
-                R.styleable.MainKeyboardView_gestureTrailStartWidth, 0.0f);
+                R.styleable.MainKeyboardView_gestureTrailStartWidth, 0.0f) * trailScale;
         mTrailEndWidth = mainKeyboardViewAttr.getDimension(
-                R.styleable.MainKeyboardView_gestureTrailEndWidth, 0.0f);
+                R.styleable.MainKeyboardView_gestureTrailEndWidth, 0.0f) * trailScale;
         final int PERCENTAGE_INT = 100;
         mTrailBodyRatio = (float)mainKeyboardViewAttr.getInt(
                 R.styleable.MainKeyboardView_gestureTrailBodyRatio, PERCENTAGE_INT)

@@ -135,8 +135,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private var direction = 1 // 1 if LTR, -1 if RTL
 
     // ---- ModuBoard (Fase 3): pílula da calculadora e camada Dev ----
-    private val moduAccent = if (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES)
-        0xFFFF8BB3.toInt() else 0xFFD93870.toInt()
+    // Fase 8: accent vem do tema ativo (pílula da calculadora, Ctrl/Alt, mic e ✨)
+    private val moduAccent = helium314.keyboard.latin.moduboard.theme.ModuThemeEngine.accent(context)
     private val moduCalcPill = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         setTextColor(moduAccent)

@@ -276,6 +276,71 @@ normalização de endpoint, erros HTTP 401/429/400, resposta bloqueada, limpeza 
 cercas de código e a garantia de que a API Key não aparece no `.modubackup`.
 Versão `0.7.0-phase7` (`versionCode 7`).
 
+## Fase 8 — Engine completa de temas & Estúdio `.modutheme` (v1.0.0)
+
+O tema deixa de ser só cor de fundo: `ModuThemeEngine` resolve um `ModuTheme`
+completo e o `ModuThemeColors` (implementação de `Colors` do chassi) desenha
+fundo/gradiente, forma das teclas, bordas, sombra, texto, dicas, accent e
+rastro do swipe. Também alimenta a calculadora, a fileira Dev, os gestos
+diagonais, a voz offline e o painel de IA — nada fica com cor fixa.
+
+### Galeria de fábrica (Aparência)
+
+Quatro temas com prévia real das teclas em miniatura, gravados nas
+preferências do motor e recarregados na hora:
+
+| Tema | O que faz |
+| --- | --- |
+| **ModuBoard Padrão** | Claro/escuro adaptável com destaque `#FF6EA0` |
+| **AMOLED Preto Puro** | Fundo `#000000` absoluto e teclas `#0A0A0A` |
+| **Minimal Sem Bordas** | `STYLE_FLAT`, gap compacto e sem animação de toque |
+| **Material Dinâmico** | Cores do papel de parede via `DynamicColors` (Android 12+) |
+
+O seletor **Seguir Sistema / Claro / Escuro** continua no topo da tela e agora
+recarrega o teclado renderizado no mesmo toque.
+
+### Estúdio de criação
+
+Editor em Compose com **prévia ao vivo** (barra superior, três fileiras,
+funcionais, Enter em accent, dicas de canto e rastro) enquanto se ajusta:
+
+- **Cores** — fundo (sólido ou **gradiente linear/radial** de 2 cores), teclas
+  comuns, teclas funcionais, texto, dicas, accent e borda. Cores em hex
+  `#RRGGBB`/`#AARRGGBB`, com validação e paleta de atalhos.
+- **Formato** — *Arredondado*, *Sem bordas (flat)*, *Pílula*, *Retrô* (borda
+  marcada) ou *Vidro translúcido*; raio de `0dp` a `24dp`; gap *Compacto*,
+  *Padrão* ou *Folgado*; sombra/relevo 3D sutil.
+- **Tipografia & efeitos** — fonte *Padrão*, *Arredondada*, *Mono* ou
+  *Negrito*; toque *Padrão*, *Brilho na borda*, *Pop-up* ou *Minimal*; cor e
+  espessura (`50%`–`200%`) do rastro.
+
+### Meus Temas & `.modutheme`
+
+Temas do usuário ficam em `filesDir/themes/*.modutheme` (JSON,
+`formatVersion = 1`, `name`, `author`, cores, gradiente, forma, fonte, efeitos)
+e aparecem em **Meus Temas** com aplicar, editar, duplicar, **exportar**
+(`CreateDocument` sugerindo `NomeDoTema.modutheme`), **compartilhar** pelo
+`FileProvider` e excluir. **Importar Tema** usa `OpenDocument`
+(`.modutheme`/`.json`), valida o esquema, adiciona à lista e aplica na hora;
+arquivo inválido mostra um diálogo claro.
+
+### Integração com os módulos
+
+- `MainKeyboardView` — fundo/gradiente, forma, raio, borda, fonte e rastro.
+- Barra superior e pílula da **Calculadora** — accent do tema.
+- Fileira **Dev & Terminal** — `Ctrl`/`Alt` armados em accent.
+- **Gestos diagonais** — dicas no texto do tema e realce em accent.
+- **Voz Offline** e **Assistente de IA** — painéis usam fundo, texto e accent
+  da paleta ativa em vez dos valores fixos.
+
+### Testes
+
+`ModuThemeEngineTest` cobre round-trip de serialização, `formatVersion`
+inválido, campos ausentes (fallback), chaves desconhecidas, hex inválido,
+limites de raio/rastro, enums desconhecidos, gradiente inválido, nome de
+arquivo e a geração dos quatro temas de fábrica. Versão **1.0.0**
+(`versionCode 8`).
+
 ## Protótipo de UI
 
 `_ui-prototype/` guarda intacto o protótipo React/Vite (Design System Adwaita,

@@ -22,12 +22,13 @@ class ModuVoicePanel(
     context: Context,
     private val background: Int,
     private val textColor: Int,
+    /** Accent do tema ativo (Fase 8); substitui o rosa fixo. */
+    private val accent: Int,
     private val onCancel: () -> Unit,
     private val onFinish: () -> Unit,
     private val onOpenSettings: () -> Unit,
 ) : LinearLayout(context) {
 
-    private val accent = ACCENT
     private val titleView: TextView
     private val elapsedView: TextView
     private val statusView: TextView
@@ -219,7 +220,4 @@ class ModuVoicePanel(
         }
     }
 
-    private companion object {
-        const val ACCENT = 0xFFFF6EA0.toInt()
-    }
 }

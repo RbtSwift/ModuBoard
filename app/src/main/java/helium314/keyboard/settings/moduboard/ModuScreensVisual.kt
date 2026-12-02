@@ -46,61 +46,19 @@ import kotlinx.coroutines.withContext
 
 /* ------------------------------------------- Aparência ---------------------------------------- */
 
-private data class KeyScheme(val id: String, val title: String, val subtitle: String)
-
-private val KEY_SCHEMES = listOf(
-    KeyScheme("moduboard", "ModuBoard", "Superfícies Adwaita neutras com destaque #FF6EA0"),
-    KeyScheme("dark", "ModuBoard Escuro", "Grafite com destaque rosa suave"),
-    KeyScheme("black", "AMOLED Preto Puro", "Fundo #000000 para economia em telas OLED"),
-    KeyScheme("pink", "Rosa (nativo)", "Tema rosa original do HeliBoard"),
-    KeyScheme("dynamic", "Material Dinâmico", "Tons adaptativos do papel de parede (Android 12+)"),
-)
-
-private fun applyKeyScheme(context: Context, id: String) {
-    val prefs = context.prefs()
-    prefs.edit {
-        when (id) {
-            "moduboard" -> {
-                putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_LIGHT)
-                putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_DARK)
-            }
-            "dark" -> {
-                putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_DARKER)
-                putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_DARKER)
-            }
-            "black" -> {
-                putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_BLACK)
-                putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_BLACK)
-            }
-            "pink" -> {
-                putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_PINK)
-                putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_PINK)
-            }
-            "dynamic" -> {
-                putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_DYNAMIC)
-                putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_DYNAMIC)
-            }
-        }
-    }
-    KeyboardSwitcher.getInstance().setThemeNeedsReload()
-    writePref(context, ModuPrefKeys.THEME_MODE) { } // força notificação de mudança
-}
-
 @Composable
 fun ModuAppearanceScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val themeMode = rememberStringPref(ModuPrefKeys.THEME_MODE, ModuPrefKeys.THEME_SYSTEM)
-    val scheme = rememberStringPref(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_LIGHT)
     val borders = rememberBoolPref(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
     val heightKey = Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX + "_false_false"
     val height = rememberFloatPref(heightKey, 1f)
 
-    val selectedScheme = when (scheme) {
-        KeyboardTheme.THEME_DARK, KeyboardTheme.THEME_DARKER -> "dark"
-        KeyboardTheme.THEME_BLACK -> "black"
-        KeyboardTheme.THEME_PINK -> "pink"
-        KeyboardTheme.THEME_DYNAMIC -> "dynamic"
-        else -> "moduboard"
+    // Estúdio de temas (Fase 8): abre em tela cheia por cima da Aparência
+    var studio by remember { mutableStateOf<Pair<helium314.keyboard.latin.moduboard.theme.ModuTheme, Boolean>?>(null) }
+    studio?.let { (theme, isNew) ->
+        ModuThemeStudioScreen(initial = theme, isNew = isNew, onBack = { studio = null })
+        return
     }
 
     ModuScreen(title = "Aparência", subtitle = "Visual e Layout do Teclado", onBack = onBack) {
@@ -112,37 +70,8 @@ fun ModuAppearanceScreen(onBack: () -> Unit) {
             ModuNote("Claro e Escuro valem para o ModuBoard; o teclado segue o sistema quando o modo é Sistema.")
         }
 
-        ModuGroup(title = "Esquema de Cores das Teclas") {
-            KEY_SCHEMES.forEachIndexed { index, item ->
-                val selected = item.id == selectedScheme
-                ModuActionRow(
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    onClick = { applyKeyScheme(ctx, item.id) },
-                    leading = {
-                        val dot = when (item.id) {
-                            "moduboard" -> Color(0xFFFF6EA0)
-                            "dark" -> Color(0xFF4D4D4D)
-                            "black" -> Color(0xFF000000)
-                            "pink" -> Color(0xFFE662A0)
-                            else -> Color(0xFF6750A4)
-                        }
-                        ModuColoredDot(dot, glyph = ModuGlyph.PALETTE)
-                    },
-                    trailing = if (selected) {
-                        {
-                            ModuGlyphIcon(
-                                ModuGlyph.CHECK,
-                                moduColors().accent,
-                                Modifier.size(18.dp),
-                                2.2.dp,
-                            )
-                        }
-                    } else null,
-                    showDivider = index < KEY_SCHEMES.size - 1,
-                )
-            }
-        }
+        // Galeria de temas (Fase 8): 4 básicos + Meus Temas + criar/importar
+        ModuThemeGallery(onEdit = { theme, isNew -> studio = theme to isNew })
 
         ModuGroup(title = "Geometria e Bordas") {
             ModuSwitchRow(
