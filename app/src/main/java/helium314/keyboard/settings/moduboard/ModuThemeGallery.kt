@@ -269,17 +269,21 @@ private fun ThemeUserRow(
             } else null,
             showDivider = false,
         )
-        Row(
+        Column(
             Modifier
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            ThemeSmallAction("Editar", onEdit)
-            ThemeSmallAction("Duplicar", onDuplicate)
-            ThemeSmallAction("Exportar", onExport)
-            ThemeSmallAction("Compartilhar", onShare)
-            ThemeSmallAction("Excluir", onDelete, danger = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ThemeSmallAction("Editar", onEdit)
+                ThemeSmallAction("Duplicar", onDuplicate)
+                ThemeSmallAction("Exportar", onExport)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ThemeSmallAction("Compartilhar", onShare)
+                ThemeSmallAction("Excluir", onDelete, danger = true)
+            }
         }
         if (showDivider) ModuDivider()
     }

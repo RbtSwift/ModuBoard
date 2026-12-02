@@ -192,15 +192,30 @@ object ModuThemeJson {
         runCatching { json.decodeFromString<ModuTheme>(text) }.getOrNull()?.sanitized()
             ?.takeIf { it.formatVersion <= ModuTheme.FORMAT_VERSION }
 
-    fun fileName(theme: ModuTheme): String {
-        val slug = theme.name.trim().lowercase()
-            .map { if (it.isLetterOrDigit()) it else '-' }
-            .joinToString("")
-            .replace(Regex("-+"), "-")
-            .trim('-')
-            .ifBlank { "modu-theme" }
-        return "$slug.$EXTENSION"
+    /** Slug ASCII para nomes de arquivo (`Cópia` → `copia`), sem acentos nem espaços. */
+    fun slug(text: String): String {
+        val normalized = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .lowercase()
+        val builder = StringBuilder()
+        var lastDash = false
+        for (ch in normalized) {
+            when {
+                ch in 'a'..'z' || ch in '0'..'9' -> {
+                    builder.append(ch)
+                    lastDash = false
+                }
+                !lastDash && builder.isNotEmpty() -> {
+                    builder.append('-')
+                    lastDash = true
+                }
+            }
+        }
+        return builder.toString().trim('-')
     }
+
+    fun fileName(theme: ModuTheme): String =
+        "${slug(theme.name).ifBlank { "modu-theme" }}.$EXTENSION"
 }
 
 /** Galeria enxuta de fábrica: quatro temas prontos, sem arquivos no disco. */
@@ -345,12 +360,7 @@ object ModuThemeStore {
     }
 
     fun uniqueId(context: Context, name: String): String {
-        val base = name.trim().lowercase()
-            .map { if (it.isLetterOrDigit()) it else '-' }
-            .joinToString("")
-            .replace(Regex("-+"), "-")
-            .trim('-')
-            .ifBlank { "tema" }
+        val base = ModuThemeJson.slug(name).ifBlank { "tema" }
         val taken = dir(context).listFiles()?.map { it.nameWithoutExtension }?.toSet() ?: emptySet()
         if (base !in taken) return base
         var i = 2

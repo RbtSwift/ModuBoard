@@ -261,6 +261,11 @@ class ModuThemeEngineTest {
         val theme = ModuTheme(name = "Meu Tema Rosa 2!")
         assertEquals("meu-tema-rosa-2.modutheme", ModuThemeJson.fileName(theme))
         assertEquals("meu-tema.modutheme", ModuThemeJson.fileName(ModuTheme(name = "  Meu   Tema  ")))
+        // acentos não podem vazar para o nome do arquivo portátil
+        assertEquals("neon-copia", ModuThemeJson.slug("Neon Cópia"))
+        assertEquals("vibe-importada.modutheme", ModuThemeJson.fileName(ModuTheme(name = "Vibe Importada")))
+        assertEquals("", ModuThemeJson.slug("!!!"))
+        assertEquals("modu-theme.modutheme", ModuThemeJson.fileName(ModuTheme(name = "!!!")))
     }
 
     @Test

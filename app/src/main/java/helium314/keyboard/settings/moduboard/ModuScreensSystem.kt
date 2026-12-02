@@ -251,7 +251,8 @@ fun ModuAboutScreen(onBack: () -> Unit, onOpenHeliAbout: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Image(
-                    painter = painterResource(R.mipmap.ic_launcher),
+                    // PNG raster: painterResource não aceita o XML do adaptive icon
+                    painter = painterResource(R.drawable.ic_moduboard_icon),
                     contentDescription = "ModuBoard",
                     modifier = Modifier
                         .size(84.dp)

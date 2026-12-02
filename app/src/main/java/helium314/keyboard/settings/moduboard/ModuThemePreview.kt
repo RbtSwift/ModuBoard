@@ -138,6 +138,7 @@ fun DrawScope.drawKeyboardMock(theme: ModuTheme, hints: Boolean = true) {
     val rows = listOf("qwertyui", "asdfghj", "zxcvbnm")
     val rowHeight = h * 0.165f
     val top = stripTop + stripHeight + h * 0.045f
+    val innerPad = w * 0.04f
     val keyRadius = radiusFor(theme.keyStyle)
     val stroke = when (theme.keyStyle) {
         ModuTheme.STYLE_FLAT -> null
@@ -182,12 +183,15 @@ fun DrawScope.drawKeyboardMock(theme: ModuTheme, hints: Boolean = true) {
         }
         if (label != null) {
             paint.color = labelColor.toArgbCompat()
+            // rótulos longos (123, ⌫, ⇧) precisam de corpo menor para caber na tecla
+            paint.textSize = if (label.length > 1) textSize * 0.72f else textSize
             drawContext.canvas.nativeCanvas.drawText(
                 label,
                 left + width / 2f,
-                topY + height / 2f + textSize * 0.36f,
+                topY + height / 2f + paint.textSize * 0.36f,
                 paint,
             )
+            paint.textSize = textSize
         }
         if (hint != null && hints) {
             drawContext.canvas.nativeCanvas.drawText(
@@ -200,14 +204,16 @@ fun DrawScope.drawKeyboardMock(theme: ModuTheme, hints: Boolean = true) {
     }
 
     rows.forEachIndexed { index, letters ->
-        val leftPad = if (index == 1) pad + w * 0.03f else pad
-        val rightPad = if (index == 1) pad + w * 0.03f else pad + w * 0.09f
-        val area = w - leftPad - rightPad
+        val sideWidth = if (index == 2) w * 0.085f else 0f
+        val sideGap = if (index == 2) gap else 0f
+        val left = innerPad + sideWidth + sideGap
+        val right = innerPad + sideWidth + sideGap
+        val area = w - left - right
         val keyWidth = (area - gap * (letters.length - 1)) / letters.length
         val y = top + index * (rowHeight + gap)
         letters.forEachIndexed { i, letter ->
             drawKey(
-                left = leftPad + i * (keyWidth + gap),
+                left = left + i * (keyWidth + gap),
                 topY = y,
                 width = keyWidth,
                 height = rowHeight,
@@ -218,32 +224,18 @@ fun DrawScope.drawKeyboardMock(theme: ModuTheme, hints: Boolean = true) {
         }
         if (index == 2) {
             // Shift e backspace funcionais nas pontas
-            drawKey(pad, y, w * 0.075f, rowHeight, functional, "⇧", labelColor = hintColor)
-            drawKey(
-                left = leftPad + letters.length * (keyWidth + gap),
-                topY = y,
-                width = w * 0.075f,
-                height = rowHeight,
-                fill = functional,
-                label = "⌫",
-                labelColor = hintColor,
-            )
+            drawKey(innerPad, y, sideWidth, rowHeight, functional, "⇧", labelColor = hintColor)
+            drawKey(w - innerPad - sideWidth, y, sideWidth, rowHeight, functional, "⌫", labelColor = hintColor)
         }
     }
 
     // linha inferior: 123 / espaço / Enter accent
     val bottom = top + 3 * (rowHeight + gap)
     val bottomHeight = h * 0.17f
-    drawKey(pad, bottom, w * 0.12f, bottomHeight, functional, "123", labelColor = hintColor)
-    drawKey(pad + w * 0.12f + gap, bottom, w - 2 * pad - w * 0.12f * 2 - gap * 3, bottomHeight, key)
-    drawKey(
-        left = w - pad - w * 0.12f,
-        topY = bottom,
-        width = w * 0.12f,
-        height = bottomHeight,
-        fill = accent,
-        label = "⏎",
-    )
+    val sideKey = w * 0.15f
+    drawKey(innerPad, bottom, sideKey, bottomHeight, functional, "123", labelColor = hintColor)
+    drawKey(innerPad + sideKey + gap, bottom, w - 2 * innerPad - 2 * sideKey - 2 * gap, bottomHeight, key)
+    drawKey(w - innerPad - sideKey, bottom, sideKey, bottomHeight, accent, "⏎")
 
     // rastro do swipe na cor do tema
     val trail = moduThemeColor(theme.trailColor.ifBlank { theme.accent }, accent)

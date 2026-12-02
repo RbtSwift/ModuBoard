@@ -276,7 +276,7 @@ normalização de endpoint, erros HTTP 401/429/400, resposta bloqueada, limpeza 
 cercas de código e a garantia de que a API Key não aparece no `.modubackup`.
 Versão `0.7.0-phase7` (`versionCode 7`).
 
-## Fase 8 — Engine completa de temas & Estúdio `.modutheme` (v1.0.0)
+## Fase 8 — Engine completa de temas & Estúdio `.modutheme` (v1.0.x)
 
 O tema deixa de ser só cor de fundo: `ModuThemeEngine` resolve um `ModuTheme`
 completo e o `ModuThemeColors` (implementação de `Colors` do chassi) desenha
@@ -338,8 +338,10 @@ arquivo inválido mostra um diálogo claro.
 `ModuThemeEngineTest` cobre round-trip de serialização, `formatVersion`
 inválido, campos ausentes (fallback), chaves desconhecidas, hex inválido,
 limites de raio/rastro, enums desconhecidos, gradiente inválido, nome de
-arquivo e a geração dos quatro temas de fábrica. Versão **1.0.0**
-(`versionCode 8`).
+arquivo, o slug ASCII dos nomes (`Cópia` → `copia`) e a geração dos quatro
+temas de fábrica. Versão **1.0.1** (`versionCode 9`) — corrige o crash ao abrir
+as configurações (`painterResource` não aceita o XML do adaptive icon; a marca
+agora usa o PNG raster).
 
 ## Protótipo de UI
 

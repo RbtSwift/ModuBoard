@@ -146,7 +146,8 @@ fun ModuBoardHomeScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Image(
-                painter = painterResource(R.mipmap.ic_launcher),
+                // PNG raster: painterResource não aceita o XML do adaptive icon
+                painter = painterResource(R.drawable.ic_moduboard_icon),
                 contentDescription = null,
                 modifier = Modifier
                     .size(34.dp)

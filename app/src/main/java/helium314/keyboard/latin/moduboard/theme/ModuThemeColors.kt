@@ -174,9 +174,10 @@ class ModuThemeColors(
     override fun setBackground(view: View, color: ColorType) {
         when (color) {
             ColorType.MAIN_BACKGROUND -> view.background = keyboardBackground()
-            ColorType.STRIP_BACKGROUND -> if (theme.gradient?.enabled == true) {
-                view.background = GradientDrawable().apply { setColor(Color.TRANSPARENT) }
-            } else base.setBackground(view, color)
+            // a barra superior também precisa da paleta do tema (o base usaria a cor nativa)
+            ColorType.STRIP_BACKGROUND -> view.background = GradientDrawable().apply {
+                setColor(if (theme.gradient?.enabled == true) Color.TRANSPARENT else background)
+            }
             else -> base.setBackground(view, color)
         }
     }
