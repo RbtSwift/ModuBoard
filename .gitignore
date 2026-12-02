@@ -1,8 +1,30 @@
-node_modules/
-build/
-dist/
-coverage/
+*.iml
+.idea
+.gradle
+.kotlin
+local.properties
 .DS_Store
-*.log
-.env*
-!.env.example
+Gemfile
+build
+app/build
+app/release
+app/.cxx
+app/.attach_*
+fastlane/Appfile
+tools/*.txt
+*.patch
+*.diff
+*.sh
+
+# assinatura de release: fica só na máquina, nunca no Git
+keystore.properties
+*.jks
+*.keystore
+
+# protótipo de UI (referência da Fase 2, fora do build do Gradle)
+_ui-prototype/node_modules/
+_ui-prototype/dist/
+_ui-prototype/coverage/
+_ui-prototype/*.log
+_ui-prototype/.env*
+!_ui-prototype/.env.example
