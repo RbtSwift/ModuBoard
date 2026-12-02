@@ -25,6 +25,31 @@ Teclado Android nativo do ecossistema ModuDock, construído sobre o chassi do
 - Cores: destaque `#FF6EA0` no teclado (trilha de gesto e teclas de ação), nas
   configurações e no assistente de configuração.
 
+## Fase 2 — interface portada para Compose
+
+A `SettingsActivity` agora abre na tela ModuBoard portada do protótipo, em
+`app/src/main/java/helium314/keyboard/settings/moduboard/`:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `ModuTheme.kt` | paleta Adwaita (claro `#FAFAFA`/`#FFFFFF`, escuro `#1E1E1E`/`#2A2A2A`) com destaque `#FF6EA0`, tipografia e chave `moduboard_theme_mode` (Sistema/Claro/Escuro) |
+| `ModuComponents.kt` | cartões agrupados, linhas de ação/switch/slider, switches Adwaita, botões-pílula, ícones circulares coloridos e glifos vetoriais desenhados em Compose |
+| `ModuPrefs.kt` | leitura/escrita reativa de `SharedPreferences`, catálogo dos 6 módulos (`moduboard_module_*`) |
+| `ModuBoardHomeScreen.kt` | cartão hero com status real do IME (`InputMethodManager`), idioma ativo, seletor rápido de tema, busca em tempo real e o `ModalBottomSheet` de teste com o teclado real |
+| `ModuScreensWriting.kt` | Idiomas & Layouts, Correção de texto, Dicionários |
+| `ModuScreensVisual.kt` | Aparência, Barra de Ferramentas, Layouts secundários, Módulos |
+| `ModuScreensSystem.kt` | Preferências, Avançado (backup/restauração reais), Sobre |
+
+Cada controle grava nas chaves reais do motor (`show_suggestions`,
+`auto_correction`, `theme_key_borders`, `keyboard_height_scale_*`,
+`toolbar_keys`, `show_number_row`, `key_longpress_timeout`, `vibrate_on`,
+`horizontal_space_swipe`, `always_incognito_mode`, etc.). As telas originais do
+HeliBoard continuam acessíveis pela tela inicial e pelas subtelas.
+
+Duas flags são próprias do ModuBoard, para as próximas fases: os 6 módulos
+(`moduboard_module_*`) e `moduboard_action_icons_on_enter`. O tema Claro/Escuro
+vale para o app; o teclado segue o sistema quando o modo é Sistema.
+
 ## Protótipo de UI
 
 `_ui-prototype/` guarda intacto o protótipo React/Vite (Design System Adwaita,

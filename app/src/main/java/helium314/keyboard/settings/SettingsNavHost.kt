@@ -34,6 +34,18 @@ import helium314.keyboard.settings.screens.TextCorrectionScreen
 import helium314.keyboard.settings.screens.ToolbarScreen
 import helium314.keyboard.settings.screens.gesturedata.GestureDataScreen
 import helium314.keyboard.settings.screens.gesturedata.ReviewScreen
+import helium314.keyboard.settings.moduboard.ModuAboutScreen
+import helium314.keyboard.settings.moduboard.ModuAdvancedScreen
+import helium314.keyboard.settings.moduboard.ModuAppearanceScreen
+import helium314.keyboard.settings.moduboard.ModuBoardHomeScreen
+import helium314.keyboard.settings.moduboard.ModuCategory
+import helium314.keyboard.settings.moduboard.ModuCorrectionScreen
+import helium314.keyboard.settings.moduboard.ModuDictionariesScreen
+import helium314.keyboard.settings.moduboard.ModuLanguagesScreen
+import helium314.keyboard.settings.moduboard.ModuModulesScreen
+import helium314.keyboard.settings.moduboard.ModuPreferencesScreen
+import helium314.keyboard.settings.moduboard.ModuSecondaryScreen
+import helium314.keyboard.settings.moduboard.ModuToolbarScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -59,12 +71,66 @@ fun SettingsNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = startDestination ?: SettingsDestination.Settings,
+        startDestination = startDestination ?: ModuDestination.Home,
         enterTransition = { slideInHorizontally(initialOffsetX = { +it * dir }, animationSpec = animation) },
         exitTransition = { slideOutHorizontally(targetOffsetX = { -it * dir }, animationSpec = animation) },
         popEnterTransition = { slideInHorizontally(initialOffsetX = { -it * dir }, animationSpec = animation) },
         popExitTransition = { slideOutHorizontally(targetOffsetX = { +it * dir }, animationSpec = animation) }
     ) {
+        /* ---- ModuBoard (Fase 2): tela inicial e as 10 subtelas portadas do protótipo ---- */
+        composable(ModuDestination.Home) {
+            ModuBoardHomeScreen(
+                onOpenCategory = { navController.navigate(it.route) },
+                onOpenFullSettings = { navController.navigate(SettingsDestination.Settings) },
+            )
+        }
+        composable(ModuCategory.LANGUAGES.route) {
+            ModuLanguagesScreen(
+                onBack = ::goBack,
+                onOpenFullLanguages = { navController.navigate(SettingsDestination.Languages) },
+            )
+        }
+        composable(ModuCategory.CORRECTION.route) {
+            ModuCorrectionScreen(onBack = ::goBack)
+        }
+        composable(ModuCategory.DICTIONARIES.route) {
+            ModuDictionariesScreen(
+                onBack = ::goBack,
+                onOpenPersonalDictionaries = { navController.navigate(SettingsDestination.PersonalDictionaries) },
+            )
+        }
+        composable(ModuCategory.APPEARANCE.route) {
+            ModuAppearanceScreen(onBack = ::goBack)
+        }
+        composable(ModuCategory.TOOLBAR.route) {
+            ModuToolbarScreen(
+                onBack = ::goBack,
+                onOpenFullToolbar = { navController.navigate(SettingsDestination.Toolbar) },
+            )
+        }
+        composable(ModuCategory.SECONDARY.route) {
+            ModuSecondaryScreen(onBack = ::goBack)
+        }
+        composable(ModuCategory.MODULES.route) {
+            ModuModulesScreen(onBack = ::goBack)
+        }
+        composable(ModuCategory.PREFERENCES.route) {
+            ModuPreferencesScreen(onBack = ::goBack)
+        }
+        composable(ModuCategory.ADVANCED.route) {
+            ModuAdvancedScreen(
+                onBack = ::goBack,
+                onOpenFullSettings = { navController.navigate(SettingsDestination.Settings) },
+                onOpenHeliAdvanced = { navController.navigate(SettingsDestination.Advanced) },
+            )
+        }
+        composable(ModuCategory.ABOUT.route) {
+            ModuAboutScreen(
+                onBack = ::goBack,
+                onOpenHeliAbout = { navController.navigate(SettingsDestination.About) },
+            )
+        }
+
         composable(SettingsDestination.Settings) {
             MainSettingsScreen(
                 onClickAbout = { navController.navigate(SettingsDestination.About) },
@@ -142,6 +208,10 @@ fun SettingsNavHost(
     }
     if (target.value != SettingsDestination.Settings/* && target.value != navController.currentBackStackEntry?.destination?.route*/)
         navController.navigate(route = target.value)
+}
+
+object ModuDestination {
+    const val Home = "moduboard_home"
 }
 
 object SettingsDestination {

@@ -1,0 +1,366 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package helium314.keyboard.settings.moduboard
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.KeyboardTheme
+import helium314.keyboard.latin.common.Constants.Separators
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.ToolbarKey
+import helium314.keyboard.latin.utils.defaultToolbarPref
+import helium314.keyboard.latin.utils.prefs
+
+/* ------------------------------------------- Aparência ---------------------------------------- */
+
+private data class KeyScheme(val id: String, val title: String, val subtitle: String)
+
+private val KEY_SCHEMES = listOf(
+    KeyScheme("moduboard", "ModuBoard", "Superfícies Adwaita neutras com destaque #FF6EA0"),
+    KeyScheme("dark", "ModuBoard Escuro", "Grafite com destaque rosa suave"),
+    KeyScheme("black", "AMOLED Preto Puro", "Fundo #000000 para economia em telas OLED"),
+    KeyScheme("pink", "Rosa (nativo)", "Tema rosa original do HeliBoard"),
+    KeyScheme("dynamic", "Material Dinâmico", "Tons adaptativos do papel de parede (Android 12+)"),
+)
+
+private fun applyKeyScheme(context: Context, id: String) {
+    val prefs = context.prefs()
+    prefs.edit {
+        when (id) {
+            "moduboard" -> {
+                putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_LIGHT)
+                putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_DARK)
+            }
+            "dark" -> {
+                putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_DARKER)
+                putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_DARKER)
+            }
+            "black" -> {
+                putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_BLACK)
+                putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_BLACK)
+            }
+            "pink" -> {
+                putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_PINK)
+                putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_PINK)
+            }
+            "dynamic" -> {
+                putString(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_DYNAMIC)
+                putString(Settings.PREF_THEME_COLORS_NIGHT, KeyboardTheme.THEME_DYNAMIC)
+            }
+        }
+    }
+    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+    writePref(context, ModuPrefKeys.THEME_MODE) { } // força notificação de mudança
+}
+
+@Composable
+fun ModuAppearanceScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val themeMode = rememberStringPref(ModuPrefKeys.THEME_MODE, ModuPrefKeys.THEME_SYSTEM)
+    val scheme = rememberStringPref(Settings.PREF_THEME_COLORS, KeyboardTheme.THEME_LIGHT)
+    val borders = rememberBoolPref(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)
+    val heightKey = Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX + "_false_false"
+    val height = rememberFloatPref(heightKey, 1f)
+
+    val selectedScheme = when (scheme) {
+        KeyboardTheme.THEME_DARK, KeyboardTheme.THEME_DARKER -> "dark"
+        KeyboardTheme.THEME_BLACK -> "black"
+        KeyboardTheme.THEME_PINK -> "pink"
+        KeyboardTheme.THEME_DYNAMIC -> "dynamic"
+        else -> "moduboard"
+    }
+
+    ModuScreen(title = "Aparência", subtitle = "Visual e Layout do Teclado", onBack = onBack) {
+        ModuGroup(title = "Tema do Aplicativo") {
+            Column(Modifier.padding(16.dp)) {
+                ModuThemePicker(themeMode) { setModuThemeMode(ctx, it) }
+            }
+            ModuDivider()
+            ModuNote("Claro e Escuro valem para o ModuBoard; o teclado segue o sistema quando o modo é Sistema.")
+        }
+
+        ModuGroup(title = "Esquema de Cores das Teclas") {
+            KEY_SCHEMES.forEachIndexed { index, item ->
+                val selected = item.id == selectedScheme
+                ModuActionRow(
+                    title = item.title,
+                    subtitle = item.subtitle,
+                    onClick = { applyKeyScheme(ctx, item.id) },
+                    leading = {
+                        val dot = when (item.id) {
+                            "moduboard" -> Color(0xFFFF6EA0)
+                            "dark" -> Color(0xFF4D4D4D)
+                            "black" -> Color(0xFF000000)
+                            "pink" -> Color(0xFFE662A0)
+                            else -> Color(0xFF6750A4)
+                        }
+                        ModuColoredDot(dot, glyph = ModuGlyph.PALETTE)
+                    },
+                    trailing = if (selected) {
+                        {
+                            ModuGlyphIcon(
+                                ModuGlyph.CHECK,
+                                moduColors().accent,
+                                Modifier.size(18.dp),
+                                2.2.dp,
+                            )
+                        }
+                    } else null,
+                    showDivider = index < KEY_SCHEMES.size - 1,
+                )
+            }
+        }
+
+        ModuGroup(title = "Geometria e Bordas") {
+            ModuSwitchRow(
+                title = "Mostrar bordas nas teclas",
+                subtitle = "Delimita cada tecla com contorno e leve relevo",
+                checked = borders.value,
+                onCheckedChange = {
+                    borders.set(ctx, it)
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                },
+            )
+            ModuSliderRow(
+                title = "Altura do teclado",
+                subtitle = "Ajuste proporcional em relação à altura padrão",
+                value = height.value,
+                valueRange = 0.8f..1.2f,
+                steps = 7,
+                valueLabel = "${(height.value * 100).toInt()}%",
+                onValueChange = { height.set(ctx, it, commit = false) },
+                onValueChangeFinished = {
+                    height.set(ctx, height.value)
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                },
+                minLabel = "80%",
+                maxLabel = "120%",
+                showDivider = false,
+            )
+        }
+    }
+}
+
+/* ------------------------------------- Barra de Ferramentas ----------------------------------- */
+
+private fun toolbarKeyEnabled(prefs: android.content.SharedPreferences, key: ToolbarKey): Boolean =
+    prefs.getString(Settings.PREF_TOOLBAR_KEYS, defaultToolbarPref)!!
+        .split(Separators.ENTRY)
+        .any { it.substringBefore(Separators.KV) == key.name && it.endsWith("true") }
+
+private fun setToolbarKeys(context: Context, keys: List<ToolbarKey>, enabled: Boolean) {
+    val prefs = context.prefs()
+    val entries = prefs.getString(Settings.PREF_TOOLBAR_KEYS, defaultToolbarPref)!!
+        .split(Separators.ENTRY)
+        .map { entry ->
+            val name = entry.substringBefore(Separators.KV)
+            if (keys.any { it.name == name }) name + Separators.KV + enabled else entry
+        }
+    prefs.edit { putString(Settings.PREF_TOOLBAR_KEYS, entries.joinToString(Separators.ENTRY)) }
+    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+    writePref(context, Settings.PREF_TOOLBAR_KEYS) { }
+}
+
+@Composable
+fun ModuToolbarScreen(onBack: () -> Unit, onOpenFullToolbar: () -> Unit) {
+    val ctx = LocalContext.current
+    val prefs = ctx.prefs()
+    val mode = rememberStringPref(Settings.PREF_TOOLBAR_MODE, Defaults.PREF_TOOLBAR_MODE)
+    val toolbarEnabled = mode != "HIDDEN"
+
+    ModuScreen(title = "Barra de Ferramentas", subtitle = "Visual e Layout do Teclado", onBack = onBack) {
+        ModuGroup(title = "Barra Superior do Teclado") {
+            ModuSwitchRow(
+                title = "Ativar barra de ferramentas",
+                subtitle = "Exibe atalhos rápidos acima das teclas e da barra de sugestões",
+                checked = toolbarEnabled,
+                onCheckedChange = { on ->
+                    prefs.edit {
+                        putString(Settings.PREF_TOOLBAR_MODE, if (on) "EXPANDABLE" else "HIDDEN")
+                    }
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                    writePref(ctx, Settings.PREF_TOOLBAR_MODE) { }
+                },
+                showDivider = false,
+            )
+        }
+
+        val items = listOf(
+            Triple("Área de Transferência", "Acesso rápido aos textos copiados recentemente", listOf(ToolbarKey.CLIPBOARD)),
+            Triple("Emojis", "Abre o painel rápido de emojis", listOf(ToolbarKey.EMOJI)),
+            Triple("Configurações", "Atalho direto para as preferências do ModuBoard", listOf(ToolbarKey.SETTINGS)),
+            Triple("Desfazer / Refazer", "Botões para reverter ou refazer alterações no texto", listOf(ToolbarKey.UNDO, ToolbarKey.REDO)),
+            Triple("Cursor de Texto", "Setas de precisão para mover o cursor caractere a caractere", listOf(ToolbarKey.LEFT, ToolbarKey.RIGHT)),
+            Triple("Modo Uma Mão", "Alterna o teclado compacto à esquerda ou à direita", listOf(ToolbarKey.ONE_HANDED)),
+        )
+
+        var tick by remember { mutableIntStateOf(0) }
+        ModuGroup(title = "Ícones Disponíveis na Barra") {
+            items.forEachIndexed { index, item ->
+                val checked = remember(tick, mode) {
+                    item.third.any { toolbarKeyEnabled(prefs, it) }
+                }
+                ModuSwitchRow(
+                    title = item.first,
+                    subtitle = item.second,
+                    checked = checked,
+                    enabled = toolbarEnabled,
+                    onCheckedChange = {
+                        setToolbarKeys(ctx, item.third, it)
+                        tick++
+                    },
+                    showDivider = index < items.size - 1,
+                )
+            }
+        }
+
+        ModuPillButton(
+            text = "Personalizar itens (completo)",
+            onClick = onOpenFullToolbar,
+            filled = false,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        ModuNote("Os toggles gravam em toolbar_keys; a tela completa do HeliBoard permite reordenar, fixar e escolher o modo da barra.")
+    }
+}
+
+/* ------------------------------------- Layouts secundários ------------------------------------ */
+
+@Composable
+fun ModuSecondaryScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val numberRow = rememberBoolPref(Settings.PREF_SHOW_NUMBER_ROW, Defaults.PREF_SHOW_NUMBER_ROW)
+    val emojiKey = rememberBoolPref(Settings.PREF_SHOW_EMOJI_KEY, Defaults.PREF_SHOW_EMOJI_KEY)
+    val langKey = rememberBoolPref(Settings.PREF_SHOW_LANGUAGE_SWITCH_KEY, Defaults.PREF_SHOW_LANGUAGE_SWITCH_KEY)
+    val longPress = rememberIntPref(Settings.PREF_KEY_LONGPRESS_TIMEOUT, Defaults.PREF_KEY_LONGPRESS_TIMEOUT)
+
+    ModuScreen(title = "Layouts secundários", subtitle = "Visual e Layout do Teclado", onBack = onBack) {
+        ModuGroup(title = "Teclas Adicionais") {
+            ModuSwitchRow(
+                title = "Linha numérica dedicada no topo",
+                subtitle = "Exibe os números de 1 a 0 permanentemente acima das letras",
+                checked = numberRow.value,
+                onCheckedChange = {
+                    numberRow.set(ctx, it)
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                },
+            )
+            ModuSwitchRow(
+                title = "Tecla de emoji dedicada",
+                subtitle = "Adiciona um botão exclusivo de emojis ao lado da barra de espaço",
+                checked = emojiKey.value,
+                onCheckedChange = {
+                    emojiKey.set(ctx, it)
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                },
+            )
+            ModuSwitchRow(
+                title = "Tecla de troca de idioma",
+                subtitle = "Mostra o ícone de globo para alternar entre os idiomas ativos",
+                checked = langKey.value,
+                onCheckedChange = {
+                    langKey.set(ctx, it)
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                },
+                showDivider = false,
+            )
+        }
+
+        ModuGroup(title = "Acentos e Símbolos Secundários") {
+            ModuSliderRow(
+                title = "Atraso ao pressionar e segurar",
+                subtitle = "Tempo para exibir o menu de acentos e símbolos",
+                value = longPress.value.toFloat(),
+                valueRange = 100f..700f,
+                steps = 11,
+                valueLabel = "${longPress.value}ms",
+                onValueChange = { longPress.set(ctx, it.toInt(), commit = false) },
+                onValueChangeFinished = { longPress.set(ctx, longPress.value) },
+                minLabel = "100ms",
+                maxLabel = "700ms",
+                showDivider = false,
+            )
+        }
+    }
+}
+
+/* -------------------------------------------- Módulos ----------------------------------------- */
+
+@Composable
+fun ModuModulesScreen(onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val prefs = ctx.prefs()
+    var tick by remember { mutableIntStateOf(0) }
+    val active = remember(tick) { activeModuleCount(ctx) }
+
+    ModuScreen(title = "Módulos", subtitle = "Visual e Layout do Teclado", onBack = onBack) {
+        ModuGroup(title = "Extensões do Teclado") {
+            MODU_MODULES.forEachIndexed { index, module ->
+                val key = ModuPrefKeys.module(module.key)
+                val state = remember(tick) {
+                    ModuBoolPrefHolder(prefs.getBoolean(key, false))
+                }
+                ModuSwitchRow(
+                    title = module.title,
+                    subtitle = module.description,
+                    checked = state.value,
+                    onCheckedChange = { on ->
+                        state.value = on
+                        prefs.edit { putBoolean(key, on) }
+                        tick++
+                        writePref(ctx, key) { }
+                    },
+                    leading = {
+                        ModuColoredDot(
+                            Color(module.accent),
+                            glyph = when (module.key) {
+                                "diagonal_gestures" -> ModuGlyph.KEYBOARD
+                                "offline_voice" -> ModuGlyph.GLOBE
+                                "dev_terminal" -> ModuGlyph.WRENCH
+                                "thumb_key" -> ModuGlyph.BLOCKS
+                                "calculator" -> ModuGlyph.SLIDERS
+                                else -> ModuGlyph.TOOLBAR
+                            },
+                        )
+                    },
+                    showDivider = index < MODU_MODULES.size - 1,
+                )
+            }
+        }
+
+        ModuGroup(title = "Estado") {
+            ModuActionRow(
+                title = "$active de ${MODU_MODULES.size} módulos ativos",
+                subtitle = "Flags persistidas em moduboard_module_* e prontas para as Fases 3–5",
+                onClick = { },
+                leading = { ModuCategoryIcon(ModuCategory.MODULES) },
+                showDivider = false,
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ModuNote("Cada chave (moduboard_module_diagonal_gestures, _offline_voice, _dev_terminal, _thumb_key, _calculator, _modudock_sync) é lida pelo motor nas próximas fases.")
+        }
+    }
+}
+
+/** Estado local simples para os módulos (evita recriar a preferência a cada toque). */
+private class ModuBoolPrefHolder(initial: Boolean) {
+    var value by mutableStateOf(initial)
+}

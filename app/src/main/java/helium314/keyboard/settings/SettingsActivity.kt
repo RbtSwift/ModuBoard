@@ -92,7 +92,10 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
         val cv = ComposeView(context = this)
         setContentView(cv)
         cv.setContent {
-            Theme {
+            // Toda a UI de configurações usa o design system do ModuBoard (Adwaita + #FF6EA0)
+            helium314.keyboard.settings.moduboard.ModuTheme(
+                dark = helium314.keyboard.settings.moduboard.moduThemeDark()
+            ) {
                 Surface {
                     val dictUri by dictUriFlow.collectAsState()
                     val crashReports by crashReportFiles.collectAsState()
