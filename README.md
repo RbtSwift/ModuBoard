@@ -2,7 +2,7 @@
 
 Teclado Android open-source baseado no [HeliBoard 4.2](https://github.com/HeliBorg/HeliBoard), reconstruído sobre a regra do **Chassi Limpo**: o núcleo do teclado (QWERTY, sugestões, painel nativo de emojis, área de transferência, dispatch de toque, insets e altura) é 100% original do HeliBoard, e todo o app de configurações foi reescrito em Jetpack Compose.
 
-- **Versão:** 2.0.0 (`versionCode 20`)
+- **Versão:** 2.0.1 (`versionCode 21`)
 - **Pacote:** `com.rbtswift.moduboard`
 - **Licença:** GPL-3.0 (código), Apache-2.0 e CC-BY-SA-4.0 (materiais de terceiros)
 
@@ -24,8 +24,8 @@ O cliente HTTP é único, no formato OpenAI-compatible, com cinco provedores: Ge
 ```bash
 export JAVA_HOME=/caminho/para/jdk-21
 export ANDROID_HOME=/caminho/para/android-sdk
-./gradlew :app:assembleDebug      # app/build/outputs/apk/debug/ModuBoard_2.0.0-debug.apk
-./gradlew :app:assembleRelease    # app/build/outputs/apk/release/ModuBoard_2.0.0-release.apk
+./gradlew :app:assembleDebug      # app/build/outputs/apk/debug/ModuBoard_2.0.1-debug.apk
+./gradlew :app:assembleRelease    # app/build/outputs/apk/release/ModuBoard_2.0.1-release.apk
 ./gradlew :app:testDebugUnitTest
 ```
 

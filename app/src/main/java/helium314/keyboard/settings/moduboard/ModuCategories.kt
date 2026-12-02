@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -241,6 +242,19 @@ private fun AppearanceCategory(navigate: (String) -> Unit, onOpenThemeStudio: ()
     val p = moduPalette()
     val themeName = themeDisplayName(prefs)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        ModuCard {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Aparência do aplicativo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                val appAppearance by ModuAppearance.mode.collectAsState()
+                ModuSegmented(
+                    options = ModuAppearanceMode.entries.map { it.label to it.id },
+                    selected = appAppearance.id,
+                    onSelect = { ModuAppearance.set(context, ModuAppearanceMode.from(it)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    glyphs = listOf(ModuGlyph.MONITOR, ModuGlyph.SUN, ModuGlyph.MOON),
+                )
+            }
+        }
         ModuCard {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

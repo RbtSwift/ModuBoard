@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +46,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -63,114 +65,7 @@ import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.moduboard.AiProvider
 import kotlin.math.roundToInt
 
-// ---------------------------------------------------------------------------------------------
-// Paleta e tema
-// ---------------------------------------------------------------------------------------------
-
-data class ModuPalette(
-    val dark: Boolean,
-    val background: Color,
-    val surface: Color,
-    val surfaceAlt: Color,
-    val border: Color,
-    val divider: Color,
-    val text: Color,
-    val textSecondary: Color,
-    val accent: Color,
-    val accentText: Color,
-    val accentSoft: Color,
-    val green: Color,
-    val greenSoft: Color,
-    val amber: Color,
-    val amberSoft: Color,
-    val danger: Color,
-    val heroGlow: Color,
-)
-
-val ModuLightPalette = ModuPalette(
-    dark = false,
-    background = Color(0xFFFAFAFA),
-    surface = Color(0xFFFFFFFF),
-    surfaceAlt = Color(0xFFF4F6F9),
-    border = Color(0xFFE2E8F0),
-    divider = Color(0xFFF1F5F9),
-    text = Color(0xFF1E1E1E),
-    textSecondary = Color(0xFF64748B),
-    accent = Color(0xFFFF6EA0),
-    accentText = Color(0xFFD93870),
-    accentSoft = Color(0xFFFFE9F1),
-    green = Color(0xFF1D7A4F),
-    greenSoft = Color(0xFFE6F4EC),
-    amber = Color(0xFFB54B00),
-    amberSoft = Color(0xFFFFF0E1),
-    danger = Color(0xFFC01C28),
-    heroGlow = Color(0xFFFCECF2),
-)
-
-val ModuDarkPalette = ModuPalette(
-    dark = true,
-    background = Color(0xFF1E1E1E),
-    surface = Color(0xFF2A2A2A),
-    surfaceAlt = Color(0xFF303030),
-    border = Color(0xFF3A3A3A),
-    divider = Color(0xFF363636),
-    text = Color(0xFFF3F4F6),
-    textSecondary = Color(0xFF9CA3AF),
-    accent = Color(0xFFFF6EA0),
-    accentText = Color(0xFFFFA3C2),
-    accentSoft = Color(0xFF3A2430),
-    green = Color(0xFF8FF0A4),
-    greenSoft = Color(0xFF1F3527),
-    amber = Color(0xFFFFBE6F),
-    amberSoft = Color(0xFF3A2C1B),
-    danger = Color(0xFFF66151),
-    heroGlow = Color(0xFF36222B),
-)
-
-val LocalModuPalette = staticCompositionLocalOf { ModuLightPalette }
-
-val ModuPalette.extended: ModuPalette get() = this
-
-@Composable
-fun ModuTheme(appearance: String = ModuPrefs.appearance(LocalContext.current.prefs()), content: @Composable () -> Unit) {
-    val dark = when (appearance) {
-        "light" -> false
-        "dark" -> true
-        else -> isSystemInDarkTheme()
-    }
-    val palette = if (dark) ModuDarkPalette else ModuLightPalette
-    val scheme = if (dark) darkColorScheme(
-        primary = palette.accent,
-        onPrimary = Color.White,
-        background = palette.background,
-        onBackground = palette.text,
-        surface = palette.surface,
-        onSurface = palette.text,
-        surfaceVariant = palette.surfaceAlt,
-        onSurfaceVariant = palette.textSecondary,
-        outline = palette.border,
-        error = palette.danger,
-    ) else lightColorScheme(
-        primary = palette.accent,
-        onPrimary = Color.White,
-        background = palette.background,
-        onBackground = palette.text,
-        surface = palette.surface,
-        onSurface = palette.text,
-        surfaceVariant = palette.surfaceAlt,
-        onSurfaceVariant = palette.textSecondary,
-        outline = palette.border,
-        error = palette.danger,
-    )
-    CompositionLocalProvider(LocalModuPalette provides palette) {
-        MaterialTheme(colorScheme = scheme) {
-            Surface(color = palette.background, contentColor = palette.text) { content() }
-        }
-    }
-}
-
-@Composable
-fun moduPalette(): ModuPalette = LocalModuPalette.current
+// A paleta, a aparência reativa e o ModuTheme vivem em ModuDesign.kt.
 
 // ---------------------------------------------------------------------------------------------
 // Preferências: chaves do ModuBoard
@@ -269,16 +164,20 @@ enum class ModuCategory(
     val title: String,
     val subtitle: String,
     val accent: Color,
+    val textLight: Color,
+    val textDark: Color,
     val glyph: ModuGlyph,
 ) {
-    LANGUAGES("languages", "Idiomas", "Idiomas ativos e layout principal", Color(0xFFFF6EA0), ModuGlyph.GLOBE),
-    KEYBOARD_LAYOUT("keyboard_layout", "Teclado & Layout", "Altura, linha numérica, toque e som", Color(0xFF6366F1), ModuGlyph.KEYBOARD),
-    TYPING_CORRECTION("typing_correction", "Escrita & Correção", "Autocorreção e sugestões", Color(0xFF26A269), ModuGlyph.SPELLCHECK),
-    APPEARANCE_THEMES("appearance_themes", "Aparência & Temas", "Temas, cores e estilos", Color(0xFF813D9C), ModuGlyph.PALETTE),
-    EMOJIS("emojis", "Emojis", "Tecla de emoji, busca e tons", Color(0xFFE66100), ModuGlyph.SMILE),
-    TOP_BAR("top_bar", "Barra Superior", "Modo da barra e teclas fixadas", Color(0xFF0891B2), ModuGlyph.TOP_BAR),
-    DICTIONARIES_BACKUP("dictionaries_backup", "Dicionários & Backup", "Palavras, dicionários e backup", Color(0xFF2E6B9E), ModuGlyph.BOOK),
-    SYSTEM_ABOUT("system_about", "Sistema & Sobre", "Versão, licenças e depuração", Color(0xFF3584E4), ModuGlyph.INFO);
+    LANGUAGES("languages", "Idiomas", "Idiomas ativos e layout principal", Color(0xFFFF6EA0), Color(0xFFB82358), Color(0xFFFFA3C2), ModuGlyph.GLOBE),
+    KEYBOARD_LAYOUT("keyboard_layout", "Teclado & Layout", "Altura, linha numérica, toque e som", Color(0xFF6366F1), Color(0xFF4338CA), Color(0xFFB8BDF9), ModuGlyph.KEYBOARD),
+    TYPING_CORRECTION("typing_correction", "Escrita & Correção", "Autocorreção e sugestões", Color(0xFF26A269), Color(0xFF1D7A4F), Color(0xFF8FF0A4), ModuGlyph.SPELLCHECK),
+    APPEARANCE_THEMES("appearance_themes", "Aparência & Temas", "Temas, cores e estilos", Color(0xFF813D9C), Color(0xFF6A3084), Color(0xFFDC8ADD), ModuGlyph.PALETTE),
+    EMOJIS("emojis", "Emojis", "Tecla de emoji, busca e tons", Color(0xFFE66100), Color(0xFFB54B00), Color(0xFFFFBE6F), ModuGlyph.SMILE),
+    TOP_BAR("top_bar", "Barra Superior", "Modo da barra e teclas fixadas", Color(0xFF0891B2), Color(0xFF0E6F78), Color(0xFF67E8F9), ModuGlyph.TOP_BAR),
+    DICTIONARIES_BACKUP("dictionaries_backup", "Dicionários & Backup", "Palavras, dicionários e backup", Color(0xFF2E6B9E), Color(0xFF22517A), Color(0xFF93C5FD), ModuGlyph.BOOK),
+    SYSTEM_ABOUT("system_about", "Sistema & Sobre", "Versão, licenças e depuração", Color(0xFF3584E4), Color(0xFF1A5FB4), Color(0xFF99C1F1), ModuGlyph.INFO);
+
+    fun textColor(dark: Boolean): Color = if (dark) textDark else textLight
 
     companion object {
         fun byId(id: String): ModuCategory? = entries.firstOrNull { it.id == id }
@@ -745,6 +644,10 @@ fun ModuIcon(
 // Componentes base
 // ---------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------
+// Componentes base (estilo Adwaita / ModuBoard-Design)
+// ---------------------------------------------------------------------------------------------
+
 @Composable
 fun ModuCard(
     modifier: Modifier = Modifier,
@@ -753,13 +656,12 @@ fun ModuCard(
     borderColor: Color = moduPalette().border,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    val p = moduPalette()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(container)
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
     ) { content() }
 }
@@ -783,6 +685,7 @@ fun ModuSection(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = p.textSecondary,
+                    letterSpacing = 0.2.sp,
                 )
                 action?.invoke()
             }
@@ -808,16 +711,29 @@ fun ModuBackButton(onClick: () -> Unit) {
 }
 
 @Composable
-fun ModuPageHeader(title: String, subtitle: String? = null, onBack: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
+fun ModuPageHeader(
+    title: String,
+    subtitle: String? = null,
+    onBack: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     val p = moduPalette()
     Row(
-        Modifier.fillMaxWidth().padding(top = 4.dp),
+        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         ModuBackButton(onBack)
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                title,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.3).sp,
+                color = p.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (subtitle != null) {
                 Text(subtitle, fontSize = 12.5.sp, color = p.textSecondary, maxLines = 2)
             }
@@ -828,18 +744,33 @@ fun ModuPageHeader(title: String, subtitle: String? = null, onBack: () -> Unit, 
 
 @Composable
 fun ModuSwitch(checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit) {
-    Switch(
-        checked = checked,
-        enabled = enabled,
-        onCheckedChange = onCheckedChange,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
-            checkedTrackColor = moduPalette().accent,
-            uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = if (moduPalette().dark) Color(0xFF484848) else Color(0xFFD5D8DC),
-            uncheckedBorderColor = Color.Transparent,
-        ),
+    val p = moduPalette()
+    val offset by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (checked) 20.dp else 0.dp,
+        label = "moduSwitch",
     )
+    val track = when {
+        checked -> p.accent
+        p.dark -> Color(0xFF4A4A4A)
+        else -> Color(0xFFD5D8DC)
+    }
+    Box(
+        Modifier
+            .size(width = 46.dp, height = 26.dp)
+            .clip(CircleShape)
+            .background(if (enabled) track else track.copy(alpha = 0.5f))
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(3.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier
+                .offset(x = offset)
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+        )
+    }
 }
 
 @Composable
@@ -855,15 +786,21 @@ fun ModuToggleRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp)
+            .heightIn(min = 56.dp)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (enabled) p.text else p.textSecondary)
-            if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = p.textSecondary)
+            Text(
+                title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (enabled) p.text else p.textSecondary,
+                lineHeight = 18.sp,
+            )
+            if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = p.textSecondary, lineHeight = 16.sp)
         }
         ModuSwitch(checked, enabled, onCheckedChange)
     }
@@ -889,10 +826,20 @@ fun ModuSliderRow(
 ) {
     val p = moduPalette()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (enabled) p.text else p.textSecondary)
-                if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = p.textSecondary)
+                Text(
+                    title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (enabled) p.text else p.textSecondary,
+                    lineHeight = 18.sp,
+                )
+                if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = p.textSecondary, lineHeight = 16.sp)
             }
             Text(valueLabel(value), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.accentText)
         }
@@ -905,7 +852,7 @@ fun ModuSliderRow(
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
                 activeTrackColor = p.accent,
-                inactiveTrackColor = p.border,
+                inactiveTrackColor = if (p.dark) Color(0xFF484848) else Color(0xFFE2E8F0),
                 activeTickColor = Color.Transparent,
                 inactiveTickColor = Color.Transparent,
             ),
@@ -931,26 +878,41 @@ fun ModuSelectRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 54.dp)
+                .heightIn(min = 56.dp)
                 .clickable(enabled = enabled) { expanded = true }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (enabled) p.text else p.textSecondary)
-                if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = p.textSecondary)
+                Text(
+                    title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (enabled) p.text else p.textSecondary,
+                    lineHeight = 18.sp,
+                )
+                if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = p.textSecondary, lineHeight = 16.sp)
             }
             Row(
                 Modifier
+                    .width(150.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(p.surfaceAlt)
                     .border(1.dp, p.border, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(selectedLabel, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = p.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    selectedLabel,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = p.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 ModuIcon(ModuGlyph.CHEVRON_DOWN, size = 14.dp, color = p.textSecondary)
             }
         }
@@ -990,7 +952,7 @@ fun ModuActionRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp)
+            .heightIn(min = 56.dp)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1002,8 +964,9 @@ fun ModuActionRow(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 color = if (danger) p.danger else p.text,
+                lineHeight = 18.sp,
             )
-            if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = p.textSecondary)
+            if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = p.textSecondary, lineHeight = 16.sp)
         }
         if (valueText != null) {
             Text(
@@ -1024,31 +987,42 @@ fun ModuActionRow(
 }
 
 @Composable
-fun ModuSegmented(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+fun ModuSegmented(
+    options: List<Pair<String, String>>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    glyphs: List<ModuGlyph>? = null,
+) {
     val p = moduPalette()
     Row(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(999.dp))
             .background(p.surfaceAlt)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        options.forEach { (label, value) ->
+        options.forEachIndexed { index, (label, value) ->
             val active = value == selected
             Row(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(999.dp))
                     .background(if (active) p.surface else Color.Transparent)
                     .clickable { onSelect(value) }
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .padding(horizontal = 6.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val glyph = glyphs?.getOrNull(index)
+                if (glyph != null) {
+                    ModuIcon(glyph, size = 13.dp, color = if (active) p.text else p.textSecondary)
+                    Spacer(Modifier.width(4.dp))
+                }
                 Text(
                     label,
-                    fontSize = 12.sp,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
                     color = if (active) p.text else p.textSecondary,
                     maxLines = 1,
                 )
@@ -1074,26 +1048,26 @@ fun ModuPillButton(
         else -> Color.Transparent
     }
     val content = when (variant) {
-        "primary" -> Color.White
+        "primary" -> p.textOnAccent
         "secondary" -> p.accentText
         "danger" -> p.danger
         else -> p.accentText
     }
     Row(
         modifier
+            .heightIn(min = 40.dp)
             .clip(CircleShape)
             .background(background)
             .then(if (variant == "outline") Modifier.border(1.dp, p.accent, CircleShape) else Modifier)
             .clickable(enabled = enabled) { onClick() }
-            .padding(horizontal = 14.dp, vertical = 9.dp)
-            .heightIn(min = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (icon != null) ModuIcon(icon, size = 15.dp, color = content.copy(alpha = if (enabled) 1f else 0.5f))
         Text(
             text,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = content.copy(alpha = if (enabled) 1f else 0.5f),
             maxLines = 1,
@@ -1106,12 +1080,16 @@ fun ModuAdvancedAccordion(forceOpen: Boolean = false, content: @Composable () ->
     val p = moduPalette()
     var open by rememberSaveable(forceOpen) { mutableStateOf(forceOpen) }
     LaunchedEffect(forceOpen) { if (forceOpen) open = true }
+    val rotation by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (open) 180f else 0f,
+        label = "accordion",
+    )
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(p.surface)
-            .border(1.dp, p.border, RoundedCornerShape(16.dp)),
+            .border(1.dp, p.border, RoundedCornerShape(20.dp)),
     ) {
         Row(
             Modifier
@@ -1126,12 +1104,14 @@ fun ModuAdvancedAccordion(forceOpen: Boolean = false, content: @Composable () ->
             }
             Box(
                 Modifier
-                    .size(28.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(p.surfaceAlt),
                 contentAlignment = Alignment.Center,
             ) {
-                ModuIcon(if (open) ModuGlyph.CHEVRON_DOWN else ModuGlyph.CHEVRON_RIGHT, size = 15.dp, color = p.textSecondary)
+                Box(Modifier.rotate(rotation)) {
+                    ModuIcon(ModuGlyph.CHEVRON_DOWN, size = 15.dp, color = p.textSecondary)
+                }
             }
         }
         if (open) {

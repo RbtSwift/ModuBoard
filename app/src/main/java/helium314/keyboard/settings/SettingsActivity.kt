@@ -48,6 +48,8 @@ import helium314.keyboard.latin.utils.cleanUnusedMainDicts
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.NewDictionaryDialog
+import helium314.keyboard.settings.moduboard.ModuAppearance
+import helium314.keyboard.settings.moduboard.ModuIme
 import helium314.keyboard.settings.screens.gesturedata.END_DATE_EPOCH_MILLIS
 import helium314.keyboard.settings.screens.gesturedata.TWO_WEEKS_IN_MILLIS
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -86,6 +88,7 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
             KeyboardIconsSet.instance.loadIcons(this) // otherwise we may crash when displaying toolbar keys
 
         settingsContainer = SettingsContainer(this)
+        ModuAppearance.sync(this)
 
         val spellchecker = intent?.getBooleanExtra("spellchecker", false) ?: false
 
@@ -158,6 +161,13 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     override fun onResume() {
         super.onResume()
         paused = false
+        ModuIme.refresh(this)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // O picker nativo de teclado não dispara onResume; o foco devolvido à janela é o sinal confiável.
+        if (hasFocus) ModuIme.refresh(this)
     }
 
     fun setForceTheme(theme: String?, night: Boolean?) {
