@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -33,11 +34,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -250,28 +253,14 @@ fun ModuTopGlow(modifier: Modifier = Modifier, height: Dp = 300.dp) {
 // Marca e ilustração do teclado com o Slot Superior de IA
 // ---------------------------------------------------------------------------------------------
 
+/** Logo oficial (squircle roxo→rosa com balão, lápis e brilho), sem cantos extras. */
 @Composable
 fun ModuLogo(size: Dp = 34.dp) {
-    Box(
-        Modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * 0.28f))
-            .background(Brush.linearGradient(listOf(Color(0xFFFF6EA0), Color(0xFFD93870)))),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val s = this.size.width / 36f
-            fun key(x: Float, y: Float, alpha: Float) = drawRoundRect(
-                Color.White.copy(alpha = alpha),
-                Offset(x * s, y * s),
-                Size(5.5f * s, 5.5f * s),
-                CornerRadius(1.8f * s),
-            )
-            key(7f, 8f, 0.96f); key(15.25f, 8f, 0.96f); key(23.5f, 8f, 0.72f)
-            key(7f, 15.5f, 0.82f); key(15.25f, 15.5f, 0.96f); key(23.5f, 15.5f, 0.96f)
-            drawRoundRect(Color.White, Offset(9 * s, 23.2f * s), Size(18 * s, 4.8f * s), CornerRadius(2.4f * s))
-        }
-    }
+    Image(
+        painter = painterResource(R.drawable.modu_logo),
+        contentDescription = null,
+        modifier = Modifier.size(size),
+    )
 }
 
 @Composable

@@ -41,6 +41,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -280,6 +282,7 @@ private fun ModuBottomBar(
               .padding(4.dp)
               .clip(CircleShape)
               .background(p.accent)
+              .semantics { contentDescription = "Testar Teclado" }
               .clickable(onClickLabel = "Testar Teclado") { onTestKeyboard() },
           contentAlignment = Alignment.Center,
       ) {

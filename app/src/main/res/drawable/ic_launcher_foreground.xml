@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  Balão + lápis + brilho do logo oficial, sem o fundo (que vem do ic_launcher_background).
+  O conjunto é centralizado no canvas de 108dp e escalado para ~55dp (raio máximo ~35dp em
+  torno do centro), então sobrevive a máscaras circulares sem cortar o brilho superior direito
+  nem a ponta inferior do balão.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.205"
+        android:scaleY="0.205"
+        android:translateX="-1.145"
+        android:translateY="3.16">
+
+        <!-- Sombra macia do balão -->
+        <group android:translateY="11">
+            <path
+                android:fillAlpha="0.30"
+                android:fillColor="#FF3B1C79"
+                android:pathData="M167 143h179q42 0 42 42v111q0 42-42 42H238l-76 49 18-51q-55-6-55-51V185q0-42 42-42z" />
+        </group>
+
+        <!-- Balão branco com leve gradiente -->
+        <path android:pathData="M167 132h179q42 0 42 42v111q0 42-42 42H238l-76 49 18-51q-55-6-55-51V174q0-42 42-42z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="145"
+                    android:startY="129"
+                    android:endX="365"
+                    android:endY="384">
+                    <item android:offset="0" android:color="#FFFFFFFF" />
+                    <item android:offset="1" android:color="#FFEEEAFF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Linhas de texto -->
+        <path
+            android:fillAlpha="0.78"
+            android:fillColor="#FF8B5CF6"
+            android:pathData="M186.5 215h111a7.5 7.5 0 0 1 7.5 7.5v0a7.5 7.5 0 0 1 -7.5 7.5h-111a7.5 7.5 0 0 1 -7.5 -7.5v0a7.5 7.5 0 0 1 7.5 -7.5z" />
+        <path
+            android:fillAlpha="0.58"
+            android:fillColor="#FF7C4DEE"
+            android:pathData="M186.5 250h142a7.5 7.5 0 0 1 7.5 7.5v0a7.5 7.5 0 0 1 -7.5 7.5h-142a7.5 7.5 0 0 1 -7.5 -7.5v0a7.5 7.5 0 0 1 7.5 -7.5z" />
+        <path
+            android:fillAlpha="0.43"
+            android:fillColor="#FF6D3FE0"
+            android:pathData="M186.5 285h76a7.5 7.5 0 0 1 7.5 7.5v0a7.5 7.5 0 0 1 -7.5 7.5h-76a7.5 7.5 0 0 1 -7.5 -7.5v0a7.5 7.5 0 0 1 7.5 -7.5z" />
+
+        <!-- Lápis rosa/roxo -->
+        <path android:pathData="m318 274 33-67q5-10 14-5l15 7q9 5 4 15l-34 65-32 17z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="280"
+                    android:startY="184"
+                    android:endX="344"
+                    android:endY="267">
+                    <item android:offset="0" android:color="#FFF472B6" />
+                    <item android:offset="1" android:color="#FFEC4899" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:fillColor="#FF7C3AED"
+            android:pathData="m318 274 32 15-32 17z" />
+
+        <!-- Brilho superior direito -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M384 139c3 12 7 16 19 19-12 3-16 7-19 19-3-12-7-16-19-19 12-3 16-7 19-19z" />
+
+        <!-- Pingo decorativo -->
+        <path
+            android:fillAlpha="0.72"
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M147 349a7 7 0 1 1 0 14a7 7 0 1 1 0 -14z" />
+    </group>
+</vector>

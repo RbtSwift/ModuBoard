@@ -37,6 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -95,12 +97,11 @@ fun categorySubtitle(
     return when (category) {
         ModuCategory.LANGUAGES ->
             "${status.enabledLanguages} ${if (status.enabledLanguages == 1) "ativo" else "ativos"} · ${status.layout}"
-        ModuCategory.KEYBOARD_LAYOUT ->
-            if (readBool(prefs, Settings.PREF_SHOW_NUMBER_ROW, Defaults.PREF_SHOW_NUMBER_ROW)) {
-                "Linha numérica ativa"
-            } else {
-                "Teclado compacto"
-            }
+        ModuCategory.KEYBOARD_LAYOUT -> {
+            val height = Math.round(Settings.readHeightScale(prefs, false, false) * 100)
+            val numberRow = readBool(prefs, Settings.PREF_SHOW_NUMBER_ROW, Defaults.PREF_SHOW_NUMBER_ROW)
+            "$height% · ${if (numberRow) "Linha numérica" else "Compacto"}"
+        }
         ModuCategory.TYPING_CORRECTION -> when {
             !readBool(prefs, Settings.PREF_AUTO_CORRECTION, Defaults.PREF_AUTO_CORRECTION) -> "Correção pausada"
             else -> {
@@ -159,7 +160,7 @@ fun ModuHomeScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(top = 4.dp, bottom = 108.dp),
+            .padding(top = 4.dp, bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         // Cabeçalho: logo oficial + nome + busca circular
@@ -295,10 +296,11 @@ fun ModuHomeScreen(
                         "Atual: $themeName",
                         fontSize = 12.sp,
                         color = p.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 15.sp,
+                        maxLines = 2,
                     )
                 }
+                Spacer(Modifier.width(8.dp))
                 ModuPillButton("Personalizar", onOpenThemeStudio, variant = "outline")
             }
         }
@@ -331,6 +333,7 @@ private fun CircleHeaderButton(glyph: ModuGlyph, contentDescription: String, onC
             .clip(CircleShape)
             .background(p.surface)
             .border(1.dp, p.border, CircleShape)
+            .semantics { this.contentDescription = contentDescription }
             .clickable(onClickLabel = contentDescription) { onClick() },
         contentAlignment = Alignment.Center,
     ) {

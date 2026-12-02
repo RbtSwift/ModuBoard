@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +35,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,8 +48,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -397,19 +403,40 @@ fun ModuKeyboardTestOverlay(onClose: () -> Unit) {
     val context = LocalContext.current
     val p = moduPalette()
     var text by remember { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    // Abre já focado para o teclado aparecer sem toque extra, e limpa foco/alça do cursor ao sair.
+    LaunchedEffect(Unit) {
+        runCatching { focus.requestFocus() }
+        keyboard?.show()
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            keyboard?.hide()
+            focusManager.clearFocus(force = true)
+        }
+    }
+    val close: () -> Unit = {
+        keyboard?.hide()
+        focusManager.clearFocus(force = true)
+        onClose()
+    }
 
     Surface(Modifier.fillMaxSize(), color = p.background) {
         Column(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
                 .padding(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ModuPageHeader("Testar Teclado", "Campo limpo e isolado, sem vazamento de cursor", onClose)
+            ModuPageHeader("Testar Teclado", "Campo limpo e isolado, sem vazamento de cursor", close)
             ModuCard {
                 Column(Modifier.padding(16.dp)) {
                     Text("Digite aqui", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
@@ -417,10 +444,11 @@ fun ModuKeyboardTestOverlay(onClose: () -> Unit) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 120.dp)
+                            .heightIn(min = 140.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(p.surfaceAlt)
-                            .border(1.dp, p.border, RoundedCornerShape(12.dp))
+                            .border(1.5.dp, if (focused) p.accent else p.border, RoundedCornerShape(12.dp))
+                            .clickable { focus.requestFocus() }
                             .padding(12.dp),
                     ) {
                         if (text.isEmpty()) {
@@ -431,7 +459,10 @@ fun ModuKeyboardTestOverlay(onClose: () -> Unit) {
                             onValueChange = { text = it },
                             textStyle = TextStyle(fontSize = 15.sp, color = p.text),
                             cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent),
-                            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(focus)
+                                .onFocusChanged { focused = it.isFocused },
                         )
                     }
                     Spacer(Modifier.height(14.dp))
