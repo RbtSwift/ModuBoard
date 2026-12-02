@@ -4,6 +4,8 @@ package helium314.keyboard.latin.moduboard.ai
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.view.WindowInsets
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -57,6 +59,21 @@ class ModuAiPanel(
         orientation = VERTICAL
         setBackgroundColor(panelBackground)
         setPadding(dp(16), dp(10), dp(16), dp(10))
+        // a janela do IME vai até a barra de navegação: sem isso os botões ficam
+        // embaixo da pílula de gestos e o "Copiar" aparece cortado
+        setOnApplyWindowInsetsListener { view, insets ->
+            val navBottom =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                } else {
+                    @Suppress("DEPRECATION") insets.systemWindowInsetBottom
+                }
+            // 24dp de folga: a barra de navegação desenha o atalho de troca de teclado
+            // no canto inferior direito, em cima do botão "Copiar"
+            view.setPadding(dp(16), dp(10), dp(16), dp(10) + maxOf(navBottom, dp(24)))
+            insets
+        }
+        requestApplyInsets()
 
         val header = LinearLayout(context).apply {
             orientation = HORIZONTAL

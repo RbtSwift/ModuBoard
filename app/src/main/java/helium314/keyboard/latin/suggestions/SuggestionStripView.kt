@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.graphics.Color
+import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -27,6 +28,7 @@ import android.view.View.OnLongClickListener
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
@@ -151,6 +153,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
     private var moduDevRow: HorizontalScrollView? = null
     private var moduDevVisible = false
+    private var moduInsertIndex = 0
     private var moduCtrlView: TextView? = null
     private var moduAltView: TextView? = null
 
@@ -251,10 +254,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         ModuBoardBridge.onEngineMetaChanged = { updateModuModifierViews() }
         updateModuModifierViews()
 
-        if (ModuModules.devEnabled(context)) addModuDevToolbarKey()
-        if (ModuModules.oneHandEnabled(context)) addModuOneHandToolbarKey()
+        // a ordem de chamada é a ordem no início da barra: 🎤 ✨ Dev 1M
         if (ModuModules.voiceEnabled(context)) addModuVoiceToolbarKey()
         if (ModuModules.aiEnabled(context)) addModuAiToolbarKey()
+        if (ModuModules.devEnabled(context)) addModuDevToolbarKey()
+        if (ModuModules.oneHandEnabled(context)) addModuOneHandToolbarKey()
         setModuDevRowVisible(ModuModules.devEnabled(context) && context.prefs().getBoolean(ModuModules.DEV_ROW_VISIBLE, false))
     }
 
@@ -306,49 +310,65 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     )
 
     /**
+     * Insere uma tecla do ModuBoard no começo da barra: o HeliBoard já tem várias teclas
+     * próprias e, anexadas no fim, as do módulo ficavam escondidas atrás do scroll.
+     */
+    private fun addModuToolbarKey(view: View) {
+        val index = moduInsertIndex.coerceAtMost(toolbar.childCount)
+        toolbar.addView(view, index)
+        moduInsertIndex++
+    }
+
+    /** Ícone tingido com o accent do tema (emoji colorido ignora a paleta). */
+    private fun moduIconButton(drawableRes: Int, tag: String, description: String): ImageButton =
+        ImageButton(context).apply {
+            setImageResource(drawableRes)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            val pad = 10.dpToPx(resources)
+            setPadding(pad, pad, pad, pad)
+            background = null
+            imageTintList = ColorStateList.valueOf(moduAccent)
+            this.tag = tag
+            contentDescription = description
+            layoutParams = toolbarKeyLayoutParams
+        }
+
+    /**
      * Microfone do ditado offline: abre o painel de voz sobre o teclado (permissão,
      * modelo baixado e captura são tratados pelo `ModuVoiceHost`).
      */
     private fun addModuVoiceToolbarKey() {
-        val button = TextView(context).apply {
-            text = "🎤"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            gravity = Gravity.CENTER
-            tag = "modu_voice"
-            setTextColor(moduAccent)
-            contentDescription = "Ditar com a voz offline (Whisper)"
-            layoutParams = toolbarKeyLayoutParams
-        }
+        val button = moduIconButton(
+            R.drawable.ic_modu_mic,
+            "modu_voice",
+            "Ditar com a voz offline (Whisper)",
+        )
         button.setOnClickListener {
             helium314.keyboard.latin.moduboard.voice.ModuVoiceHost.onMicTapped(context)
         }
-        toolbar.addView(button)
+        addModuToolbarKey(button)
     }
 
     /**
-     * Ícone ✨ do Assistente de IA: abre o painel sobre as teclas, que lê a seleção
+     * Ícone do Assistente de IA: abre o painel sobre as teclas, que lê a seleção
      * (ou o texto antes do cursor) e aplica o resultado de volta no campo.
      */
     private fun addModuAiToolbarKey() {
-        val button = TextView(context).apply {
-            text = "✨"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            gravity = Gravity.CENTER
-            tag = "modu_ai"
-            setTextColor(moduAccent)
-            contentDescription = "Abrir o Assistente de IA"
-            layoutParams = toolbarKeyLayoutParams
-        }
+        val button = moduIconButton(
+            R.drawable.ic_modu_sparkle,
+            "modu_ai",
+            "Abrir o Assistente de IA",
+        )
         button.setOnClickListener {
             helium314.keyboard.latin.moduboard.ai.ModuAiHost.onAiTapped(context)
         }
-        toolbar.addView(button)
+        addModuToolbarKey(button)
     }
 
     private fun addModuOneHandToolbarKey() {
         val inactiveColor = Settings.getValues().mColors.get(ColorType.TOOL_BAR_KEY)
         val button = TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             gravity = Gravity.CENTER
             tag = "modu_onehand"
             layoutParams = toolbarKeyLayoutParams
@@ -369,7 +389,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         button.setOnClickListener { refresh(ModuOneHand.cycle(context)) }
         refresh()
-        toolbar.addView(button)
+        addModuToolbarKey(button)
     }
 
     /**
@@ -379,6 +399,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
      * Hacker's Keyboard. Os símbolos entram por `commitText`, como no CodeBoard.
      */
     private fun moduDevKeySpecs(): List<ModuDevKeySpec> = listOf(
+        // a fileira cobre a barra onde vive o botão "Dev": sem esta tecla o usuário
+        // ficava preso na fileira até reiniciar o teclado
+        ModuDevKeySpec("✕") {
+            setModuDevRowVisible(false)
+            context.prefs().edit { putBoolean(ModuModules.DEV_ROW_VISIBLE, false) }
+        },
         ModuDevKeySpec("Esc") { ModuBoardBridge.sendCode(KeyCode.ESCAPE) },
         ModuDevKeySpec("Tab", repeatable = true) { ModuBoardBridge.sendCode(KeyCode.TAB) },
         ModuDevKeySpec("Ctrl") { ModuBoardBridge.sendCode(KeyCode.CTRL) },
@@ -410,20 +436,26 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     )
 
     private fun addModuDevToolbarKey() {
+        val inactiveColor = Settings.getValues().mColors.get(ColorType.TOOL_BAR_KEY)
         val button = TextView(context).apply {
             text = "Dev"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTextColor(Settings.getValues().mColors.get(ColorType.TOOL_BAR_KEY))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
             gravity = Gravity.CENTER
             tag = "modu_dev"
             layoutParams = toolbarKeyLayoutParams
-            setOnClickListener {
-                val next = !moduDevVisible
-                setModuDevRowVisible(next)
-                context.prefs().edit { putBoolean(ModuModules.DEV_ROW_VISIBLE, next) }
-            }
         }
-        toolbar.addView(button)
+        fun refresh(visible: Boolean) {
+            button.setTextColor(if (visible) moduAccent else inactiveColor)
+            button.alpha = if (visible) 1f else 0.7f
+        }
+        refresh(moduDevVisible)
+        button.setOnClickListener {
+            val next = !moduDevVisible
+            setModuDevRowVisible(next)
+            refresh(next)
+            context.prefs().edit { putBoolean(ModuModules.DEV_ROW_VISIBLE, next) }
+        }
+        addModuToolbarKey(button)
     }
 
     /** Mostra/esconde a fileira Dev no lugar das sugestões. */

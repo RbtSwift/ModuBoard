@@ -7,7 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
+import android.widget.LinearLayout
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
@@ -32,8 +32,8 @@ object ModuAiHost {
 
     private var imeRef: WeakReference<LatinIME>? = null
     private var panel: ModuAiPanel? = null
-    private var hiddenKeyboardFrame: View? = null
-    private var hiddenFrameVisibility = View.VISIBLE
+    private var panelHost: ViewGroup? = null
+    private val hiddenChildren = mutableListOf<Pair<View, Int>>()
     private var scope: CoroutineScope? = null
 
     private var source = ""
@@ -96,22 +96,30 @@ object ModuAiHost {
         )
     }
 
+    /**
+     * O painel entra dentro do frame do teclado, escondendo só a barra de sugestões e as
+     * teclas. Esconder o frame inteiro deixava o painel desenhado mas sem receber toque
+     * (a janela do IME ficava sem uma view tocável em baixo).
+     */
     private fun attachPanel(inputView: ViewGroup, ui: ModuAiPanel) {
-        val frame = inputView.findViewById<View>(R.id.main_keyboard_frame)
-        val height = frame?.height?.takeIf { it > 0 }
-        if (frame != null) {
-            hiddenKeyboardFrame = frame
-            hiddenFrameVisibility = frame.visibility
-            frame.visibility = View.GONE
-        }
-        inputView.addView(
+        val frame = inputView.findViewById<ViewGroup>(R.id.main_keyboard_frame) ?: return
+        panelHost = frame
+        // altura do teclado antes de esconder as teclas: o painel ocupa exatamente a mesma
+        // área, então o corpo do resultado rola e os botões nunca ficam cortados
+        val height = frame.height.takeIf { it > 0 } ?: ViewGroup.LayoutParams.WRAP_CONTENT
+        hideChild(frame, R.id.strip_container)
+        hideChild(frame, R.id.keyboard_view_wrapper)
+        frame.addView(
             ui,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                height ?: FrameLayout.LayoutParams.MATCH_PARENT,
-            ),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height),
         )
-        if (height == null) inputView.post { ui.requestLayout() }
+        frame.requestLayout()
+    }
+
+    private fun hideChild(frame: ViewGroup, id: Int) {
+        val child = frame.findViewById<View>(id) ?: return
+        hiddenChildren += child to child.visibility
+        child.visibility = View.GONE
     }
 
     /** Gera a resposta para [label] com a instrução [instruction]. */
@@ -167,8 +175,10 @@ object ModuAiHost {
         panel?.let { view -> (view.parent as? ViewGroup)?.removeView(view) }
         panel = null
         lastResult = null
-        hiddenKeyboardFrame?.let { it.visibility = hiddenFrameVisibility }
-        hiddenKeyboardFrame = null
+        hiddenChildren.forEach { (view, visibility) -> view.visibility = visibility }
+        hiddenChildren.clear()
+        panelHost?.requestLayout()
+        panelHost = null
         scope?.cancel()
         scope = null
         (imeRef?.get()?.moduInputView as? ViewGroup)?.let { it.requestLayout() }

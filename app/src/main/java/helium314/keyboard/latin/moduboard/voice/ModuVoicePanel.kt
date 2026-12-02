@@ -39,8 +39,21 @@ class ModuVoicePanel(
 
     init {
         orientation = VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
         setBackgroundColor(background)
         setPadding(dp(18), dp(14), dp(18), dp(16))
+        // janela do IME até a barra de navegação: evita botões sob a pílula de gestos
+        setOnApplyWindowInsetsListener { view, insets ->
+            val navBottom =
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
+                } else {
+                    @Suppress("DEPRECATION") insets.systemWindowInsetBottom
+                }
+            view.setPadding(dp(18), dp(14), dp(18), dp(16) + navBottom)
+            insets
+        }
+        requestApplyInsets()
 
         val header = LinearLayout(context).apply {
             orientation = HORIZONTAL

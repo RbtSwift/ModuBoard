@@ -7,7 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
@@ -31,8 +31,8 @@ object ModuVoiceHost {
     private var imeRef: WeakReference<LatinIME>? = null
     private var panel: ModuVoicePanel? = null
     private var recorder: ModuVoiceRecorder? = null
-    private var hiddenKeyboardFrame: View? = null
-    private var hiddenFrameVisibility = View.VISIBLE
+    private var panelHost: ViewGroup? = null
+    private val hiddenChildren = mutableListOf<Pair<View, Int>>()
     private var scope: CoroutineScope? = null
 
     fun attach(ime: LatinIME) {
@@ -83,20 +83,28 @@ object ModuVoiceHost {
         )
     }
 
+    /**
+     * O painel de gravação entra dentro do frame do teclado: esconder o frame inteiro
+     * deixava o painel desenhado mas sem receber toque algum.
+     */
     private fun attachPanel(inputView: ViewGroup, panel: ModuVoicePanel) {
-        val frame = inputView.findViewById<View>(R.id.main_keyboard_frame)
-        if (frame != null) {
-            hiddenKeyboardFrame = frame
-            hiddenFrameVisibility = frame.visibility
-            frame.visibility = View.GONE
-        }
-        inputView.addView(
+        val frame = inputView.findViewById<ViewGroup>(R.id.main_keyboard_frame) ?: return
+        panelHost = frame
+        // mesma altura do teclado: o painel substitui as teclas sem cortar botões
+        val height = frame.height.takeIf { it > 0 } ?: ViewGroup.LayoutParams.WRAP_CONTENT
+        hideChild(frame, R.id.strip_container)
+        hideChild(frame, R.id.keyboard_view_wrapper)
+        frame.addView(
             panel,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-            ),
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height),
         )
+        frame.requestLayout()
+    }
+
+    private fun hideChild(frame: ViewGroup, id: Int) {
+        val child = frame.findViewById<View>(id) ?: return
+        hiddenChildren += child to child.visibility
+        child.visibility = View.GONE
     }
 
     private fun startCapture(panel: ModuVoicePanel) {
@@ -164,10 +172,10 @@ object ModuVoiceHost {
             (view.parent as? ViewGroup)?.removeView(view)
         }
         panel = null
-        hiddenKeyboardFrame?.let { frame ->
-            frame.visibility = hiddenFrameVisibility
-        }
-        hiddenKeyboardFrame = null
+        hiddenChildren.forEach { (view, visibility) -> view.visibility = visibility }
+        hiddenChildren.clear()
+        panelHost?.requestLayout()
+        panelHost = null
         scope?.cancel()
         scope = null
         if (inputView != null) inputView.requestLayout()

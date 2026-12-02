@@ -343,6 +343,31 @@ temas de fábrica. Versão **1.0.1** (`versionCode 9`) — corrige o crash ao ab
 as configurações (`painterResource` não aceita o XML do adaptive icon; a marca
 agora usa o PNG raster).
 
+## Fase 9 — correções de runtime dos módulos (v1.0.2)
+
+Testes funcionais e visuais no emulador Android 15 (x86_64) com todos os módulos
+ligados expuseram quatro defeitos, corrigidos nesta versão (`versionCode 10`):
+
+- **Painéis de Voz e IA sem toque**: os painéis eram somados ao `InputView`
+  escondendo o `main_keyboard_frame` inteiro, o que deixava o painel desenhado
+  porém fora da região tocável da janela do IME (a barra de navegação recebia o
+  toque). Agora os painéis entram **dentro** do frame substituindo apenas a strip
+  e as teclas, com altura fixa igual à do teclado.
+- **Botões dos módulos escondidos**: 🎤, ✨, `Dev` e `1M` eram anexados ao fim da
+  barra do HeliBoard, atrás do scroll. Passaram para o **início** da barra.
+- **Ícones fora da paleta**: 🎤 e ✨ eram emoji coloridos; viraram vetores
+  (`ic_modu_mic`, `ic_modu_sparkle`) tingidos com o `accent` do tema ativo.
+- **Fileira Dev sem saída**: com a fileira aberta a barra (e o botão `Dev`)
+  ficava escondida, prendendo o usuário. A fileira ganhou uma tecla `✕` de saída.
+- Folga inferior nos painéis para não ficar sob o atalho de troca de teclado.
+
+Também validados em runtime nesta versão: download do `ggml-tiny-q5_1.bin` com
+barra de progresso real; `libmoduwhisper.so` carregando e transcrevendo sem
+crash; `Testar Conexão` e o painel ✨ contra um endpoint OpenAI-compatible local
+(`http://10.0.2.2:8080/v1/chat/completions`) com `Substituir`, `Inserir abaixo`
+e `Copiar`; e o ciclo completo exportar `.modubackup` → apagar palavras →
+importar com prévia → 2 palavras restauradas.
+
 ## Protótipo de UI
 
 `_ui-prototype/` guarda intacto o protótipo React/Vite (Design System Adwaita,
