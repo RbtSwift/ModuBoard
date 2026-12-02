@@ -81,7 +81,7 @@ export ANDROID_HOME=/home/eusolravi/Projetos/.android_tools/android-sdk
 ./gradlew assembleDebug assembleRelease
 ```
 
-APKs em `app/build/outputs/apk/{debug,release}/ModuBoard_0.1.0-phase1-*.apk`.
+APKs em `app/build/outputs/apk/{debug,release}/ModuBoard_<versão>-<tipo>.apk`.
 
 ### Assinatura de release
 
