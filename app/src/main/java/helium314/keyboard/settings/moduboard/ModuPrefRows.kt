@@ -55,6 +55,8 @@ fun PrefScaleSlider(
     steps: Int = 0,
     enabled: Boolean = true,
     divider: Boolean = true,
+    resetLabel: String? = null,
+    onReset: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val prefs = context.prefs()
@@ -74,6 +76,8 @@ fun PrefScaleSlider(
         },
         enabled = enabled,
         divider = divider,
+        resetLabel = resetLabel,
+        onReset = onReset,
     )
 }
 

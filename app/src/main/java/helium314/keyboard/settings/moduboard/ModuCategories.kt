@@ -2,6 +2,7 @@
 package helium314.keyboard.settings.moduboard
 
 import android.os.Build
+import android.view.inputmethod.InputMethodSubtype
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -20,11 +22,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -37,8 +41,12 @@ import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings
+import helium314.keyboard.latin.utils.LayoutType
+import helium314.keyboard.latin.utils.locale
+import helium314.keyboard.latin.utils.mainLayoutName
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SettingsDestination
+import kotlin.math.roundToInt
 
 @Composable
 fun ModuCategoryScreen(
@@ -66,9 +74,9 @@ fun ModuCategoryScreen(
         ModuPageHeader(category.title, category.subtitle, onBack)
 
         when (category) {
-            ModuCategory.LANGUAGES -> LanguagesCategory(navigate, onOpenModule, forceAdvanced)
-            ModuCategory.KEYBOARD_LAYOUT -> KeyboardLayoutCategory(navigate, forceAdvanced)
-            ModuCategory.TYPING_CORRECTION -> TypingCategory(forceAdvanced)
+            ModuCategory.LANGUAGES -> LanguagesCategory(navigate, onOpenModule, onNotify, forceAdvanced)
+            ModuCategory.KEYBOARD_LAYOUT -> KeyboardLayoutCategory(onNotify, forceAdvanced)
+            ModuCategory.TYPING_CORRECTION -> TypingCategory(onNotify, forceAdvanced)
             ModuCategory.APPEARANCE_THEMES -> AppearanceCategory(navigate, onOpenThemeStudio, forceAdvanced)
             ModuCategory.EMOJIS -> EmojisCategory(navigate, forceAdvanced)
             ModuCategory.TOP_BAR -> TopBarCategory(navigate, forceAdvanced)
@@ -85,151 +93,703 @@ private fun CategoryCard(content: @Composable androidx.compose.foundation.layout
 
 // 1 — Idiomas
 @Composable
-private fun LanguagesCategory(navigate: (String) -> Unit, onOpenModule: (ModuModuleKey) -> Unit, forceAdvanced: Boolean) {
+private fun LanguagesCategory(
+    navigate: (String) -> Unit,
+    onOpenModule: (ModuModuleKey) -> Unit,
+    onNotify: (String) -> Unit,
+    forceAdvanced: Boolean,
+) {
     val context = LocalContext.current
-    val prefs = context.prefs()
-    val enabled = runCatching { helium314.keyboard.latin.utils.SubtypeSettings.getEnabledSubtypes(true).size }.getOrDefault(1)
+    val p = moduPalette()
+    var refresh by remember { mutableIntStateOf(0) }
+    var query by remember { mutableStateOf("") }
+    var layoutTarget by remember { mutableStateOf<InputMethodSubtype?>(null) }
+    val active = remember(refresh) { runCatching { moduActiveSubtypes() }.getOrDefault(emptyList()) }
+    val languages = remember { runCatching { moduAvailableLanguages() }.getOrDefault(emptyList()) }
+    val activeLocales = active.map { it.locale().toLanguageTag() }.toSet()
+    fun matches(subtype: InputMethodSubtype): Boolean {
+        if (query.isBlank()) return true
+        val locale = subtype.locale()
+        return moduSubtypeLanguageLabel(subtype).contains(query, true) ||
+            locale.toLanguageTag().contains(query, true) ||
+            locale.language.contains(query, true) ||
+            locale.country.contains(query, true)
+    }
+    val activeFiltered = active.filter(::matches)
+    val addable = languages.filter { it.locale().toLanguageTag() !in activeLocales && matches(it) }
+    val addableShown = if (query.isBlank()) addable.take(30) else addable
+    val multiOn = ModuPrefs.module(context.prefs(), ModuModuleKey.MULTILINGUAL)
+
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ModuCard {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(ModuCategory.LANGUAGES.accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                        ModuIcon(ModuGlyph.GLOBE, size = 19.dp, color = ModuCategory.LANGUAGES.accent)
-                    }
-                    Spacer(Modifier.size(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("$enabled idioma(s) ativo(s)", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = moduPalette().text)
-                        Text("Configure idiomas, layouts e o modo multilíngue", fontSize = 12.sp, color = moduPalette().textSecondary)
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(38.dp).clip(CircleShape).background(ModuCategory.LANGUAGES.accent.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center,
+                ) { ModuIcon(ModuGlyph.GLOBE, size = 19.dp, color = ModuCategory.LANGUAGES.accent) }
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (active.size == 1) "1 idioma ativo" else "${active.size} idiomas ativos",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.text,
+                    )
+                    Text("Toque em um idioma para trocar o layout principal", fontSize = 12.sp, color = p.textSecondary)
+                }
+            }
+            ModuDivider()
+            Box(Modifier.padding(14.dp)) {
+                ModuSearchField(query, { query = it }, "Buscar por nome, código ou país")
+            }
+        }
+
+        ModuSection("Idiomas ativos") {
+            ModuCard {
+                if (activeFiltered.isEmpty()) {
+                    Row(Modifier.padding(16.dp)) {
+                        Text(
+                            if (active.isEmpty()) "Nenhum idioma ativo" else "Nenhum idioma ativo corresponde à busca",
+                            fontSize = 12.5.sp,
+                            color = p.textSecondary,
+                        )
                     }
                 }
-                Spacer(Modifier.size(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ModuPillButton("Gerenciar idiomas", { navigate(SettingsDestination.Languages) }, variant = "primary", icon = ModuGlyph.GLOBE)
-                    ModuPillButton("Modo Multilíngue", { onOpenModule(ModuModuleKey.MULTILINGUAL) }, variant = "secondary")
+                activeFiltered.forEachIndexed { index, subtype ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { layoutTarget = subtype }
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            Modifier.size(34.dp).clip(CircleShape).background(p.accentSoft),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(subtype.locale().language.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.accentText) }
+                        Column(Modifier.weight(1f)) {
+                            Text(moduSubtypeLanguageLabel(subtype), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = p.text, lineHeight = 18.sp)
+                            Text(moduSubtypeLayoutLabel(subtype), fontSize = 12.sp, color = p.textSecondary, lineHeight = 16.sp)
+                        }
+                        ModuSwitch(checked = true, enabled = active.size > 1) {
+                            if (!moduDisableSubtype(context, subtype)) {
+                                onNotify("Mantenha pelo menos um idioma ativo")
+                            } else {
+                                refresh++
+                            }
+                        }
+                    }
+                    if (index != activeFiltered.lastIndex) ModuDivider()
                 }
             }
         }
-        CategoryCard {
-            ModuActionRow("Layout principal do idioma", "Escolher QWERTY, AZERTY, QWERTZ, Colemak ou Dvorak", onClick = { navigate(SettingsDestination.Languages) })
-            ModuActionRow("Idiomas ativados", "Ativar ou desativar idiomas do teclado", onClick = { navigate(SettingsDestination.Languages) })
-            ModuActionRow("Atalho para Modo Multilíngue", "Idiomas simultâneos e idioma por aplicativo", onClick = { onOpenModule(ModuModuleKey.MULTILINGUAL) }, divider = false)
-        }
-        ModuAdvancedAccordion(forceAdvanced) {
-            PrefToggle(
-                Settings.PREF_LOCALIZED_NUMBER_ROW,
-                "Linha numérica localizada por idioma",
-                Defaults.PREF_LOCALIZED_NUMBER_ROW,
-                "Adaptar os numerais ao alfabeto do idioma ativo",
-            )
-            ModuActionRow("Teclado por aplicativo", "Salvar o idioma usado em cada app", onClick = {
-                prefs.edit { putBoolean(Settings.PREF_SAVE_SUBTYPE_PER_APP, !prefs.getBoolean(Settings.PREF_SAVE_SUBTYPE_PER_APP, Defaults.PREF_SAVE_SUBTYPE_PER_APP)) }
-                applyPrefChange(context, Settings.PREF_SAVE_SUBTYPE_PER_APP)
-            }, trailing = {
-                ModuSwitch(prefs.getBoolean(Settings.PREF_SAVE_SUBTYPE_PER_APP, Defaults.PREF_SAVE_SUBTYPE_PER_APP)) {
-                    prefs.edit { putBoolean(Settings.PREF_SAVE_SUBTYPE_PER_APP, it) }
-                    applyPrefChange(context, Settings.PREF_SAVE_SUBTYPE_PER_APP)
+
+        ModuSection("Adicionar idioma") {
+            ModuCard {
+                if (addable.isEmpty()) {
+                    Row(Modifier.padding(16.dp)) {
+                        Text(
+                            if (query.isBlank()) "Todos os idiomas disponíveis já estão ativos" else "Nenhum idioma encontrado",
+                            fontSize = 12.5.sp,
+                            color = p.textSecondary,
+                        )
+                    }
                 }
-            }, divider = false)
+                addableShown.forEachIndexed { index, subtype ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                moduEnableSubtype(context, subtype)
+                                onNotify("${moduSubtypeLanguageLabel(subtype)} ativado")
+                                refresh++
+                            }
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            Modifier.size(34.dp).clip(CircleShape).background(p.surfaceAlt),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(subtype.locale().language.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.textSecondary) }
+                        Column(Modifier.weight(1f)) {
+                            Text(moduSubtypeLanguageLabel(subtype), fontSize = 14.sp, fontWeight = FontWeight.Medium, color = p.text, lineHeight = 18.sp)
+                            Text(subtype.locale().toLanguageTag(), fontSize = 12.sp, color = p.textSecondary, lineHeight = 16.sp)
+                        }
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape).background(p.accentSoft),
+                            contentAlignment = Alignment.Center,
+                        ) { ModuIcon(ModuGlyph.PLUS, size = 14.dp, color = p.accentText) }
+                    }
+                    if (index != addableShown.lastIndex) ModuDivider()
+                }
+            }
         }
+
+        ModuCard(onClick = { onOpenModule(ModuModuleKey.MULTILINGUAL) }) {
+            Row(
+                Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    Modifier.size(38.dp).clip(CircleShape).background(p.accentSoft),
+                    contentAlignment = Alignment.Center,
+                ) { ModuIcon(ModuGlyph.LANGUAGES, size = 19.dp, color = p.accentText) }
+                Column(Modifier.weight(1f)) {
+                    Text("Modo Multilíngue", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+                    Text(
+                        if (multiOn) "Ativo · gerencie idiomas simultâneos no módulo" else "Inativo · configure idiomas simultâneos no módulo",
+                        fontSize = 12.sp,
+                        color = p.textSecondary,
+                        lineHeight = 16.sp,
+                    )
+                }
+                ModuIcon(ModuGlyph.CHEVRON_RIGHT, size = 16.dp, color = p.textSecondary)
+            }
+        }
+
+        ModuAdvancedAccordion(forceAdvanced) {
+            ModuCard {
+                active.forEachIndexed { index, subtype ->
+                    val localized = remember(refresh, subtype) {
+                        runCatching { moduIsLocalizedNumberRow(context, subtype) }.getOrDefault(false)
+                    }
+                    ModuToggleRow(
+                        moduSubtypeLanguageLabel(subtype),
+                        "Linha numérica no alfabeto deste idioma",
+                        localized,
+                        divider = index != active.lastIndex,
+                    ) { enabled ->
+                        runCatching { moduSetLocalizedNumberRow(context, subtype, enabled) }
+                        refresh++
+                    }
+                }
+            }
+        }
+    }
+
+    layoutTarget?.let { subtype ->
+        ModuLayoutPickerDialog(
+            title = "Layout principal",
+            subtitle = "${moduSubtypeLanguageLabel(subtype)} · ${subtype.locale().toLanguageTag()}",
+            layouts = runCatching { moduLayoutsForLocale(context, subtype.locale()) }.getOrDefault(emptyList()),
+            selected = subtype.mainLayoutName(),
+            allowDefault = false,
+            onPick = { layout ->
+                if (layout != null) {
+                    runCatching { moduChangeMainLayout(context, subtype, layout) }
+                    onNotify("Layout alterado para ${moduLayoutLabel(layout)}")
+                    refresh++
+                }
+                layoutTarget = null
+            },
+            onDismiss = { layoutTarget = null },
+        )
     }
 }
 
 // 2 — Teclado & Layout
 @Composable
-private fun KeyboardLayoutCategory(navigate: (String) -> Unit, forceAdvanced: Boolean) {
+private fun KeyboardLayoutCategory(onNotify: (String) -> Unit, forceAdvanced: Boolean) {
+    val context = LocalContext.current
+    val prefs = context.prefs()
+    val p = moduPalette()
     val keyboardHeightKeys = (0 until 4).map { createPrefKeyForBooleanSettings(Settings.PREF_KEYBOARD_HEIGHT_SCALE_PREFIX, it, 2) }
     val bottomRowKeys = (0 until 4).map { createPrefKeyForBooleanSettings(Settings.PREF_BOTTOM_ROW_SCALE_PREFIX, it, 2) }
     val bottomPaddingKeys = (0 until 4).map { createPrefKeyForBooleanSettings(Settings.PREF_BOTTOM_PADDING_SCALE_PREFIX, it, 2) }
-    val sidePaddingKeys = (0 until 8).map { createPrefKeyForBooleanSettings(Settings.PREF_SIDE_PADDING_SCALE_PREFIX, it, 3) }
+    val sidePaddingKeys = (0 until 4).map { createPrefKeyForBooleanSettings(Settings.PREF_SIDE_PADDING_SCALE_PREFIX, it, 2) }
     val keyGapKeys = (0 until 4).map { createPrefKeyForBooleanSettings(Settings.PREF_KEY_GAP_SCALE_PREFIX, it, 2) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var showSecondary by remember { mutableStateOf(false) }
+    var showCustom by remember { mutableStateOf(false) }
+    var numberRow by remember(refresh) { mutableStateOf(prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW, Defaults.PREF_SHOW_NUMBER_ROW)) }
+    var vibrate by remember(refresh) { mutableStateOf(prefs.getBoolean(Settings.PREF_VIBRATE_ON, Defaults.PREF_VIBRATE_ON)) }
+    var sound by remember(refresh) { mutableStateOf(prefs.getBoolean(Settings.PREF_SOUND_ON, Defaults.PREF_SOUND_ON)) }
+    var vibrationDuration by remember(refresh) { mutableStateOf(prefs.getInt(Settings.PREF_VIBRATION_DURATION_SETTINGS, Defaults.PREF_VIBRATION_DURATION_SETTINGS)) }
+    var soundVolume by remember(refresh) { mutableStateOf(prefs.getFloat(Settings.PREF_KEYPRESS_SOUND_VOLUME, Defaults.PREF_KEYPRESS_SOUND_VOLUME)) }
+
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        CategoryCard {
-            PrefScaleSlider(keyboardHeightKeys, "Altura do teclado", 1f, "Retrato, paisagem e dobráveis", 0.8f..1.3f, steps = 9)
-            PrefToggle(Settings.PREF_SHOW_NUMBER_ROW, "Linha numérica", Defaults.PREF_SHOW_NUMBER_ROW, "Mostrar números acima das letras")
-            PrefToggle(Settings.PREF_SHOW_NUMBER_ROW_HINTS, "Dicas na linha numérica", Defaults.PREF_SHOW_NUMBER_ROW_HINTS, "Símbolos de pressão longa")
-            PrefToggle(Settings.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS, "Linha numérica em símbolos", Defaults.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS)
-            PrefToggle(Settings.PREF_SHOW_NUMBER_ROW_HINTS.let { Settings.PREF_LOCALIZED_NUMBER_ROW }, "Linha numérica localizada", Defaults.PREF_LOCALIZED_NUMBER_ROW)
-            PrefToggle(Settings.PREF_POPUP_ON, "Pop-up ao pressionar a tecla", Defaults.PREF_POPUP_ON, "Ampliação acima do dedo", divider = false)
+        ModuCard {
+            PrefScaleSlider(
+                keyboardHeightKeys,
+                "Altura do teclado",
+                Defaults.PREF_KEYBOARD_HEIGHT_SCALE[0],
+                "Ajuste o tamanho vertical das teclas",
+                resetLabel = "Padrão",
+                onReset = {
+                    moduResetKeyboardHeight(context)
+                    onNotify("Altura do teclado restaurada para 100%")
+                    refresh++
+                },
+            )
+            ModuToggleRow("Linha numérica", "Números sempre visíveis acima das letras", numberRow) {
+                numberRow = it
+                prefs.edit { putBoolean(Settings.PREF_SHOW_NUMBER_ROW, it) }
+                applyPrefChange(context, Settings.PREF_SHOW_NUMBER_ROW)
+                refresh++
+            }
+            ModuToggleRow("Linha numérica localizada", "Usar os numerais do idioma ativo", prefs.getBoolean(Settings.PREF_LOCALIZED_NUMBER_ROW, Defaults.PREF_LOCALIZED_NUMBER_ROW), enabled = numberRow) {
+                prefs.edit { putBoolean(Settings.PREF_LOCALIZED_NUMBER_ROW, it) }
+                applyPrefChange(context, Settings.PREF_LOCALIZED_NUMBER_ROW)
+                refresh++
+            }
+            ModuToggleRow("Dicas na linha numérica", "Mostrar símbolos secundários nos números", prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW_HINTS, Defaults.PREF_SHOW_NUMBER_ROW_HINTS), enabled = numberRow) {
+                prefs.edit { putBoolean(Settings.PREF_SHOW_NUMBER_ROW_HINTS, it) }
+                applyPrefChange(context, Settings.PREF_SHOW_NUMBER_ROW_HINTS)
+                refresh++
+            }
+            ModuToggleRow("Linha numérica em símbolos", "Manter os números no teclado de símbolos", prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS, Defaults.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS), enabled = numberRow, divider = false) {
+                prefs.edit { putBoolean(Settings.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS, it) }
+                applyPrefChange(context, Settings.PREF_SHOW_NUMBER_ROW_IN_SYMBOLS)
+                refresh++
+            }
         }
-        CategoryCard {
-            PrefToggle(Settings.PREF_VIBRATE_ON, "Vibração ao digitar", Defaults.PREF_VIBRATE_ON)
+
+        ModuCard {
+            PrefToggle(Settings.PREF_POPUP_ON, "Pop-up ao pressionar tecla", Defaults.PREF_POPUP_ON, "Mostrar caracteres alternativos ao segurar uma tecla", divider = false)
+        }
+
+        ModuCard {
+            PrefToggle(Settings.PREF_VIBRATE_ON, "Vibrar ao pressionar tecla", Defaults.PREF_VIBRATE_ON, "Retorno tátil em cada toque") {
+                vibrate = it
+                refresh++
+            }
+            SystemIntSlider(
+                title = "Duração da vibração",
+                value = vibrationDuration,
+                range = 10..100,
+                enabled = vibrate,
+                unit = " ms",
+                onValueChange = { newValue ->
+                    vibrationDuration = newValue
+                    prefs.edit { putInt(Settings.PREF_VIBRATION_DURATION_SETTINGS, newValue) }
+                    applyPrefChange(context, Settings.PREF_VIBRATION_DURATION_SETTINGS)
+                },
+                onSystem = {
+                    vibrationDuration = -1
+                    prefs.edit { putInt(Settings.PREF_VIBRATION_DURATION_SETTINGS, -1) }
+                    applyPrefChange(context, Settings.PREF_VIBRATION_DURATION_SETTINGS)
+                },
+            )
+            ModuToggleRow("Vibrar no Não Perturbe", "Ignorar o modo silencioso para o retorno tátil", prefs.getBoolean(Settings.PREF_VIBRATE_IN_DND_MODE, Defaults.PREF_VIBRATE_IN_DND_MODE), enabled = vibrate, divider = false) {
+                prefs.edit { putBoolean(Settings.PREF_VIBRATE_IN_DND_MODE, it) }
+                applyPrefChange(context, Settings.PREF_VIBRATE_IN_DND_MODE)
+                refresh++
+            }
+        }
+
+        ModuCard {
+            PrefToggle(Settings.PREF_SOUND_ON, "Som ao pressionar tecla", Defaults.PREF_SOUND_ON, "Clique sonoro em cada toque") {
+                sound = it
+                refresh++
+            }
+            SystemFloatSlider(
+                title = "Volume do som",
+                value = soundVolume,
+                range = 0.05f..1f,
+                enabled = sound,
+                valueLabel = { if (soundVolume < 0f) "Padrão do sistema" else "${(it * 100).roundToInt()}%" },
+                onValueChange = { newValue ->
+                    soundVolume = newValue
+                    prefs.edit { putFloat(Settings.PREF_KEYPRESS_SOUND_VOLUME, newValue) }
+                    applyPrefChange(context, Settings.PREF_KEYPRESS_SOUND_VOLUME)
+                },
+                onSystem = {
+                    soundVolume = -1f
+                    prefs.edit { putFloat(Settings.PREF_KEYPRESS_SOUND_VOLUME, -1f) }
+                    applyPrefChange(context, Settings.PREF_KEYPRESS_SOUND_VOLUME)
+                },
+                divider = false,
+            )
+        }
+
+        ModuCard {
             PrefIntSlider(
-                Settings.PREF_VIBRATION_DURATION_SETTINGS,
-                "Duração da vibração",
-                Defaults.PREF_VIBRATION_DURATION_SETTINGS,
-                -1..60,
-                subtitle = "Sistema usa o padrão do aparelho",
-                valueLabel = { if (it < 0) "Sistema" else "$it ms" },
+                Settings.PREF_KEY_LONGPRESS_TIMEOUT,
+                "Tempo de pressão prolongada",
+                Defaults.PREF_KEY_LONGPRESS_TIMEOUT,
+                100..1000,
+                steps = 17,
+                subtitle = "Tempo até abrir o pop-up de caracteres",
+                divider = false,
+                valueLabel = { "${it} ms" },
             )
-            PrefToggle(Settings.PREF_VIBRATE_IN_DND_MODE, "Vibrar em Não Perturbe", Defaults.PREF_VIBRATE_IN_DND_MODE)
-            PrefToggle(Settings.PREF_SOUND_ON, "Som ao digitar", Defaults.PREF_SOUND_ON)
-            PrefFloatSlider(
-                Settings.PREF_KEYPRESS_SOUND_VOLUME,
-                "Volume do som",
-                Defaults.PREF_KEYPRESS_SOUND_VOLUME,
-                -0.01f..1f,
-                subtitle = "Sistema usa o volume de mídia",
-                valueLabel = { if (it < 0f) "Sistema" else percentLabel(it * 100f) },
-            )
-            PrefIntSlider(Settings.PREF_KEY_LONGPRESS_TIMEOUT, "Tempo de pressão prolongada", Defaults.PREF_KEY_LONGPRESS_TIMEOUT, 150..600, steps = 8, valueLabel = { "$it ms" }, subtitle = "Atraso para abrir as teclas alternativas", )
         }
+
         ModuAdvancedAccordion(forceAdvanced) {
-            PrefScaleSlider(bottomRowKeys, "Altura da linha inferior", 1f, "Barra de espaço e teclas funcionais", 0.8f..1.3f, steps = 9)
-            PrefScaleSlider(keyGapKeys, "Espaçamento entre teclas", 1f, null, 0.5f..1.5f, steps = 9)
-            PrefScaleSlider(bottomPaddingKeys, "Espaçamento inferior", 0f, "Área abaixo da última linha", 0f..1f, steps = 9)
-            PrefScaleSlider(sidePaddingKeys, "Espaçamento lateral", 0f, "Margens esquerda e direita", 0f..1f, steps = 9)
-            PrefToggle(Settings.PREF_ABC_AFTER_SYMBOL_SPACE, "Voltar ao alfabético após símbolo", false)
-            PrefToggle(Settings.PREF_ABC_AFTER_NUMPAD_SPACE, "Voltar ao alfabético após número", false)
-            ModuActionRow("Layouts secundários", "Símbolos, números, D-pad e telefone", onClick = { navigate(SettingsDestination.Layouts) })
-            ModuActionRow("Layouts personalizados", "Criar, carregar ou excluir layouts", onClick = { navigate(SettingsDestination.Layouts) }, divider = false)
+            ModuCard {
+                PrefScaleSlider(
+                    bottomRowKeys,
+                    "Altura da linha inferior",
+                    Defaults.PREF_BOTTOM_ROW_SCALE[0],
+                    "Barra de espaço, shift e backspace",
+                    resetLabel = "100%",
+                    onReset = {
+                        bottomRowKeys.forEachIndexed { index, key ->
+                            prefs.edit { putFloat(key, Defaults.PREF_BOTTOM_ROW_SCALE[index]) }
+                            applyPrefChange(context, key)
+                        }
+                        refresh++
+                    },
+                )
+                PrefScaleSlider(
+                    keyGapKeys,
+                    "Espaçamento entre teclas",
+                    Defaults.PREF_KEY_GAP_SCALE[0],
+                    resetLabel = "100%",
+                    onReset = {
+                        keyGapKeys.forEachIndexed { index, key ->
+                            prefs.edit { putFloat(key, Defaults.PREF_KEY_GAP_SCALE[index]) }
+                            applyPrefChange(context, key)
+                        }
+                        refresh++
+                    },
+                )
+                PrefScaleSlider(
+                    bottomPaddingKeys,
+                    "Espaçamento inferior",
+                    Defaults.PREF_BOTTOM_PADDING_SCALE[0],
+                    resetLabel = "100%",
+                    onReset = {
+                        bottomPaddingKeys.forEachIndexed { index, key ->
+                            prefs.edit { putFloat(key, Defaults.PREF_BOTTOM_PADDING_SCALE[index]) }
+                            applyPrefChange(context, key)
+                        }
+                        refresh++
+                    },
+                )
+                PrefScaleSlider(
+                    sidePaddingKeys,
+                    "Espaçamento lateral",
+                    Defaults.PREF_SIDE_PADDING_SCALE[0],
+                    resetLabel = "100%",
+                    divider = false,
+                    onReset = {
+                        sidePaddingKeys.forEachIndexed { index, key ->
+                            prefs.edit { putFloat(key, Defaults.PREF_SIDE_PADDING_SCALE[index]) }
+                            applyPrefChange(context, key)
+                        }
+                        refresh++
+                    },
+                )
+            }
+            ModuCard {
+                PrefToggle(Settings.PREF_ABC_AFTER_SYMBOL_SPACE, "Voltar ao alfabeto após símbolo e espaço", Defaults.PREF_ABC_AFTER_SYMBOL_SPACE)
+                PrefToggle(Settings.PREF_ABC_AFTER_NUMPAD_SPACE, "Voltar ao alfabeto após número e espaço", Defaults.PREF_ABC_AFTER_NUMPAD_SPACE, divider = false)
+            }
+            ModuCard {
+                ModuActionRow(
+                    "Layouts secundários",
+                    "Símbolos, números, D-pad, telefone e mais",
+                    onClick = { showSecondary = true },
+                )
+                ModuActionRow(
+                    "Layouts personalizados",
+                    "Criar, carregar ou excluir layouts próprios",
+                    onClick = { showCustom = true },
+                    divider = false,
+                )
+            }
         }
+    }
+
+    if (showSecondary) SecondaryLayoutsDialog(context, onDismiss = { showSecondary = false })
+    if (showCustom) CustomLayoutsDialog(context, onNotify) { showCustom = false }
+}
+
+@Composable
+private fun SystemIntSlider(
+    title: String,
+    value: Int,
+    range: IntRange,
+    enabled: Boolean,
+    unit: String,
+    onValueChange: (Int) -> Unit,
+    onSystem: () -> Unit,
+) {
+    ModuSliderRow(
+        title = title,
+        subtitle = if (value < 0) "Usando o padrão do sistema" else "Ajuste manual em milissegundos",
+        value = if (value < 0) range.first.toFloat() else value.toFloat(),
+        range = range.first.toFloat()..range.last.toFloat(),
+        steps = range.last - range.first - 1,
+        valueLabel = { if (value < 0) "Padrão do sistema" else "${it.roundToInt()}$unit" },
+        onValueChange = { onValueChange(it.roundToInt()) },
+        enabled = enabled,
+        resetLabel = "Sistema",
+        onReset = onSystem,
+    )
+}
+
+@Composable
+private fun SystemFloatSlider(
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    enabled: Boolean,
+    valueLabel: (Float) -> String,
+    onValueChange: (Float) -> Unit,
+    onSystem: () -> Unit,
+    divider: Boolean = true,
+) {
+    ModuSliderRow(
+        title = title,
+        subtitle = if (value < 0f) "Usando o padrão do sistema" else null,
+        value = if (value < 0f) range.start else value,
+        range = range,
+        valueLabel = valueLabel,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        divider = divider,
+        resetLabel = "Sistema",
+        onReset = onSystem,
+    )
+}
+
+@Composable
+private fun SecondaryLayoutsDialog(context: android.content.Context, onDismiss: () -> Unit) {
+    var picker by remember { mutableStateOf<LayoutType?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val prefs = context.prefs()
+    val titles = mapOf(
+        LayoutType.SYMBOLS to "Símbolos",
+        LayoutType.MORE_SYMBOLS to "Mais símbolos",
+        LayoutType.FUNCTIONAL to "Teclas funcionais",
+        LayoutType.NUMBER to "Números",
+        LayoutType.NUMBER_ROW to "Linha numérica",
+        LayoutType.NUMPAD to "Teclado numérico",
+        LayoutType.NUMPAD_LANDSCAPE to "Teclado numérico em paisagem",
+        LayoutType.DPAD to "D-pad",
+        LayoutType.PHONE to "Telefone",
+        LayoutType.PHONE_SYMBOLS to "Símbolos do telefone",
+    )
+    ModuDialog("Layouts secundários", "Escolha o layout real de cada teclado do motor", onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
+        ) {
+            ModuPrefMap.secondaryLayoutTypes.forEachIndexed { index, type ->
+                val current = remember(refresh, type) { runCatching { moduDefaultLayout(type, prefs) }.getOrDefault("") }
+                ModuActionRow(
+                    titles[type] ?: type.name,
+                    if (current.isBlank()) "Padrão do motor" else moduLayoutDisplayName(current, context),
+                    valueText = if (current.isBlank()) "Padrão" else moduLayoutLabel(current),
+                    onClick = { picker = type },
+                    divider = index != ModuPrefMap.secondaryLayoutTypes.lastIndex,
+                )
+            }
+        }
+        ModuDialogActions("Fechar", null, onDismiss, dismissLabel = "Fechar")
+    }
+    picker?.let { type ->
+        ModuLayoutPickerDialog(
+            title = titles[type] ?: type.name,
+            subtitle = "Layout usado neste teclado",
+            layouts = runCatching { moduLayoutsForType(context, type) }.getOrDefault(emptyList()),
+            selected = runCatching { moduDefaultLayout(type, context.prefs()) }.getOrDefault(""),
+            allowDefault = true,
+            onPick = { layout ->
+                runCatching { moduSetDefaultLayout(context, type, layout) }
+                refresh++
+                picker = null
+            },
+            onDismiss = { picker = null },
+        )
+    }
+}
+
+@Composable
+private fun CustomLayoutsDialog(
+    context: android.content.Context,
+    onNotify: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var refresh by remember { mutableIntStateOf(0) }
+    var createOpen by remember { mutableStateOf(false) }
+    var deleteTarget by remember { mutableStateOf<Pair<LayoutType, java.io.File>?>(null) }
+    val custom = remember(refresh) { runCatching { moduAllCustomLayouts(context) }.getOrDefault(emptyList()) }
+    val mainLocale = remember(refresh) { runCatching { moduActiveSubtypes().firstOrNull()?.locale() }.getOrNull() ?: java.util.Locale.US }
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val content = context.contentResolver.openInputStream(uri)?.use { it.reader().readText() } ?: return@runCatching
+            val displayName = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                val index = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (c.moveToFirst() && index >= 0) c.getString(index) else null
+            }?.substringBeforeLast('.') ?: "Importado"
+            if (!helium314.keyboard.latin.utils.LayoutUtilsCustom.checkLayout(content, context)) {
+                onNotify("Arquivo de layout inválido")
+                return@runCatching
+            }
+            val name = moduCreateCustomLayout(context, LayoutType.MAIN, displayName, content, mainLocale)
+            if (name == null) {
+                onNotify("Não foi possível carregar o layout")
+            } else {
+                runCatching { moduActiveSubtypes().firstOrNull()?.let { moduChangeMainLayout(context, it, name) } }
+                onNotify("Layout \"$displayName\" carregado")
+                refresh++
+            }
+        }.onFailure { onNotify("Falha ao ler o arquivo") }
+    }
+
+    ModuDialog("Layouts personalizados", "Arquivos locais do motor HeliBoard", onDismiss) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+            if (custom.isEmpty()) {
+                Row(Modifier.padding(vertical = 10.dp)) {
+                    Text("Nenhum layout personalizado criado ainda", fontSize = 12.5.sp, color = moduPalette().textSecondary)
+                }
+            }
+            custom.forEach { (type, file) ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            helium314.keyboard.latin.utils.LayoutUtilsCustom.getDisplayName(file.name),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = moduPalette().text,
+                        )
+                        Text(
+                            if (type == LayoutType.MAIN) "Layout principal" else type.name.lowercase().replace('_', ' '),
+                            fontSize = 11.5.sp,
+                            color = moduPalette().textSecondary,
+                        )
+                    }
+                    Box(
+                        Modifier.size(34.dp).clip(CircleShape).background(moduPalette().danger.copy(alpha = 0.12f))
+                            .clickable { deleteTarget = type to file },
+                        contentAlignment = Alignment.Center,
+                    ) { ModuIcon(ModuGlyph.TRASH, size = 15.dp, color = moduPalette().danger) }
+                }
+                ModuDivider()
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ModuPillButton("Criar layout", { createOpen = true }, variant = "primary", icon = ModuGlyph.PLUS, modifier = Modifier.weight(1f))
+            ModuPillButton("Carregar", { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, variant = "secondary", modifier = Modifier.weight(1f))
+        }
+        ModuDialogActions("Fechar", null, onDismiss, dismissLabel = "Fechar")
+    }
+
+    if (createOpen) {
+        ModuCustomLayoutCreateDialog(
+            title = "Criar layout personalizado",
+            onDismiss = { createOpen = false },
+            validate = { runCatching { helium314.keyboard.latin.utils.LayoutUtilsCustom.checkLayout(it, context) }.getOrDefault(false) },
+            onSave = { name, content ->
+                val created = moduCreateCustomLayout(context, LayoutType.MAIN, name, content, mainLocale)
+                if (created == null) {
+                    onNotify("Não foi possível salvar o layout")
+                } else {
+                    runCatching { moduActiveSubtypes().firstOrNull()?.let { moduChangeMainLayout(context, it, created) } }
+                    onNotify("Layout \"$name\" criado")
+                    refresh++
+                    createOpen = false
+                }
+            },
+        )
+    }
+
+    deleteTarget?.let { (type, file) ->
+        ModuConfirmDialog(
+            "Excluir layout",
+            "O layout \"${helium314.keyboard.latin.utils.LayoutUtilsCustom.getDisplayName(file.name)}\" será removido dos teclados que o usam.",
+            "Excluir",
+            onConfirm = {
+                runCatching { moduDeleteCustomLayout(context, type, file) }
+                onNotify("Layout excluído")
+                deleteTarget = null
+                refresh++
+            },
+            onDismiss = { deleteTarget = null },
+        )
     }
 }
 
 // 3 — Escrita & Correção
 @Composable
-private fun TypingCategory(forceAdvanced: Boolean) {
+private fun TypingCategory(onNotify: (String) -> Unit, forceAdvanced: Boolean) {
+    val context = LocalContext.current
+    val prefs = context.prefs()
+    val p = moduPalette()
+    var refresh by remember { mutableIntStateOf(0) }
+    var autoCorrection by remember(refresh) { mutableStateOf(prefs.getBoolean(Settings.PREF_AUTO_CORRECTION, Defaults.PREF_AUTO_CORRECTION)) }
+    var confidence by remember(refresh) { mutableStateOf(prefs.getFloat(Settings.PREF_AUTO_CORRECT_CONFIDENCE, Defaults.PREF_AUTO_CORRECT_CONFIDENCE)) }
+
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        CategoryCard {
-            PrefToggle(Settings.PREF_AUTO_CORRECTION, "Autocorreção", Defaults.PREF_AUTO_CORRECTION, "Corrige palavras enquanto você digita")
-            PrefFloatSlider(
-                Settings.PREF_AUTO_CORRECT_CONFIDENCE,
-                "Confiança da autocorreção",
-                Defaults.PREF_AUTO_CORRECT_CONFIDENCE,
-                0f..1f,
-                subtitle = "Quanto mais alta, mais agressiva",
-                valueLabel = {
-                    val mode = when {
-                        it <= 0.4f -> "Moderada"
-                        it <= 0.8f -> "Alta"
-                        else -> "Agressiva"
-                    }
-                    "$mode · ${percentLabel(it * 100f)}"
-                },
-            )
-            PrefToggle(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, "Backspace desfaz a correção", Defaults.PREF_BACKSPACE_REVERTS_AUTOCORRECT)
-            PrefToggle(Settings.PREF_BLOCK_POTENTIALLY_OFFENSIVE, "Bloquear palavras ofensivas", Defaults.PREF_BLOCK_POTENTIALLY_OFFENSIVE)
-            PrefToggle(Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD, "Ponto com dois espaços", Defaults.PREF_KEY_USE_DOUBLE_SPACE_PERIOD, "Dois toques na barra de espaço inserem ponto final")
+        ModuCard {
+            ModuToggleRow("Correção automática", "Corrigir palavras comuns enquanto você digita", autoCorrection) {
+                autoCorrection = it
+                prefs.edit { putBoolean(Settings.PREF_AUTO_CORRECTION, it) }
+                applyPrefChange(context, Settings.PREF_AUTO_CORRECTION)
+                refresh++
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "Confiança da correção automática",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (autoCorrection) p.text else p.textSecondary,
+                )
+                Text(
+                    "Nível de agressividade ao substituir palavras",
+                    fontSize = 12.sp,
+                    color = p.textSecondary,
+                )
+                Box(Modifier.alpha(if (autoCorrection) 1f else 0.45f)) {
+                    ModuSegmented(
+                        options = ModuPrefMap.confidenceLevels.map { it.first to it.first },
+                        selected = ModuPrefMap.nearestConfidence(confidence),
+                        onSelect = { label ->
+                            if (!autoCorrection) return@ModuSegmented
+                            val newValue = ModuPrefMap.confidenceLevels.first { it.first == label }.second
+                            confidence = newValue
+                            prefs.edit { putFloat(Settings.PREF_AUTO_CORRECT_CONFIDENCE, newValue) }
+                            applyPrefChange(context, Settings.PREF_AUTO_CORRECT_CONFIDENCE)
+                            refresh++
+                        },
+                    )
+                }
+            }
+            ModuDivider()
+            PrefToggle(Settings.PREF_BACKSPACE_REVERTS_AUTOCORRECT, "Backspace desfaz a correção", Defaults.PREF_BACKSPACE_REVERTS_AUTOCORRECT, "Restaura a palavra original ao apagar")
+            PrefToggle(Settings.PREF_BLOCK_POTENTIALLY_OFFENSIVE, "Bloquear palavras ofensivas", Defaults.PREF_BLOCK_POTENTIALLY_OFFENSIVE, "Ocultar sugestões potencialmente ofensivas", divider = false)
+        }
+
+        ModuCard {
+            PrefToggle(Settings.PREF_KEY_USE_DOUBLE_SPACE_PERIOD, "Ponto final com dois espaços", Defaults.PREF_KEY_USE_DOUBLE_SPACE_PERIOD, "Inserir ponto ao pressionar espaço duas vezes")
             PrefToggle(Settings.PREF_AUTOSPACE_AFTER_PUNCTUATION, "Espaço automático após pontuação", Defaults.PREF_AUTOSPACE_AFTER_PUNCTUATION)
             PrefToggle(Settings.PREF_AUTOSPACE_AFTER_SUGGESTION, "Espaço automático após sugestão", Defaults.PREF_AUTOSPACE_AFTER_SUGGESTION, divider = false)
         }
-        CategoryCard {
-            PrefToggle(Settings.PREF_SHOW_SUGGESTIONS, "Mostrar sugestões", Defaults.PREF_SHOW_SUGGESTIONS)
-            PrefToggle(Settings.PREF_BIGRAM_PREDICTIONS, "Sugestões de próxima palavra", Defaults.PREF_BIGRAM_PREDICTIONS)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                PrefToggle(Settings.PREF_SPELLCHECK_SUGGEST, "Corretor ortográfico do sistema", Defaults.PREF_SPELLCHECK_SUGGEST, divider = false)
-            }
+
+        ModuCard {
+            PrefToggle(Settings.PREF_SHOW_SUGGESTIONS, "Mostrar sugestões", Defaults.PREF_SHOW_SUGGESTIONS, "Barra de sugestões acima do teclado")
+            PrefToggle(Settings.PREF_BIGRAM_PREDICTIONS, "Sugestões da próxima palavra", Defaults.PREF_BIGRAM_PREDICTIONS, "Prever a palavra seguinte pelo contexto")
+            PrefToggle(Settings.PREF_SPELLCHECK_SUGGEST, "Sugestões do corretor ortográfico", Defaults.PREF_SPELLCHECK_SUGGEST, enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU, divider = false)
         }
+
         ModuAdvancedAccordion(forceAdvanced) {
-            PrefToggle(Settings.PREF_MORE_AUTO_CORRECTION, "Mais autocorreção", Defaults.PREF_MORE_AUTO_CORRECTION)
-            PrefToggle(Settings.PREF_AUTOCORRECT_CAPITALIZED_SUGGESTION, "Corrigir palavras capitalizadas", Defaults.PREF_AUTOCORRECT_CAPITALIZED_SUGGESTION)
-            PrefToggle(Settings.PREF_AUTOCORRECT_SHORTCUTS, "Autocorrigir atalhos do expansor", Defaults.PREF_AUTOCORRECT_SHORTCUTS)
-            PrefToggle(Settings.PREF_SHIFT_REMOVES_AUTOSPACE, "Shift remove o espaço automático", Defaults.PREF_SHIFT_REMOVES_AUTOSPACE)
-            PrefToggle(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, "Sempre mostrar sugestões", Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS)
-            PrefToggle(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT, "Exceto em campos web", Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT)
-            PrefToggle(Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER, "Sempre usar a sugestão central", Defaults.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER)
-            PrefToggle(Settings.PREF_SUGGEST_PUNCTUATION, "Sugestões de pontuação", Defaults.PREF_SUGGEST_PUNCTUATION)
-            PrefToggle(Settings.PREF_URL_DETECTION, "Detecção de URLs", Defaults.PREF_URL_DETECTION, divider = false)
+            ModuCard {
+                PrefToggle(Settings.PREF_MORE_AUTO_CORRECTION, "Mais correção automática", Defaults.PREF_MORE_AUTO_CORRECTION, "Corrigir também palavras menos comuns")
+                PrefToggle(Settings.PREF_AUTOCORRECT_CAPITALIZED_SUGGESTION, "Corrigir sugestões capitalizadas", Defaults.PREF_AUTOCORRECT_CAPITALIZED_SUGGESTION)
+                PrefToggle(Settings.PREF_SHIFT_REMOVES_AUTOSPACE, "Shift remove o espaço automático", Defaults.PREF_SHIFT_REMOVES_AUTOSPACE)
+                PrefToggle(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS, "Sempre mostrar sugestões", Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS)
+                PrefToggle(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT, "Não mostrar sempre em campos web", Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT)
+                PrefToggle(Settings.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER, "Sempre usar a sugestão central", Defaults.PREF_CENTER_SUGGESTION_TEXT_TO_ENTER)
+                PrefToggle(Settings.PREF_SUGGEST_PUNCTUATION, "Sugestões de pontuação", Defaults.PREF_SUGGEST_PUNCTUATION)
+                PrefToggle(Settings.PREF_URL_DETECTION, "Detecção de URLs", Defaults.PREF_URL_DETECTION, "Ajustar o teclado ao digitar endereços web", divider = false)
+            }
         }
     }
 }

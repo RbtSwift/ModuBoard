@@ -106,11 +106,7 @@ fun categorySubtitle(
             !readBool(prefs, Settings.PREF_AUTO_CORRECTION, Defaults.PREF_AUTO_CORRECTION) -> "Correção pausada"
             else -> {
                 val confidence = readFloat(prefs, Settings.PREF_AUTO_CORRECT_CONFIDENCE, Defaults.PREF_AUTO_CORRECT_CONFIDENCE)
-                when {
-                    confidence <= 0.4f -> "Correção moderada"
-                    confidence <= 0.8f -> "Correção alta"
-                    else -> "Correção agressiva"
-                }
+                ModuPrefMap.confidenceHomeLabel(confidence)
             }
         }
         ModuCategory.APPEARANCE_THEMES -> themeDisplayName(prefs)

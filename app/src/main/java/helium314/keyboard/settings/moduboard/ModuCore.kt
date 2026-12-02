@@ -823,6 +823,8 @@ fun ModuSliderRow(
     onValueChange: (Float) -> Unit,
     enabled: Boolean = true,
     divider: Boolean = true,
+    resetLabel: String? = null,
+    onReset: (() -> Unit)? = null,
 ) {
     val p = moduPalette()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -841,7 +843,27 @@ fun ModuSliderRow(
                 )
                 if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = p.textSecondary, lineHeight = 16.sp)
             }
-            Text(valueLabel(value), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.accentText)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    valueLabel(value),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (enabled) p.accentText else p.textSecondary,
+                )
+                if (resetLabel != null && onReset != null) {
+                    Text(
+                        resetLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.textSecondary,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .border(1.dp, p.border, CircleShape)
+                            .clickable(enabled = enabled) { onReset() }
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
         }
         Slider(
             value = value,
