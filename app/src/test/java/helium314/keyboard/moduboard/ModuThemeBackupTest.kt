@@ -60,7 +60,7 @@ class ModuThemeBackupTest {
         val text = json.encodeToString(ModuBackupFile.serializer(), backup)
         val parsed = json.decodeFromString(ModuBackupFile.serializer(), text)
         assertEquals("modubackup", parsed.format)
-        assertEquals(1, parsed.version)
+        assertEquals(2, parsed.version)
         assertNull(validateBackup(parsed))
         assertEquals("bool", parsed.entries["modu_module_ai_assistant"]?.type)
         assertEquals("int", parsed.entries["modu_int_teste"]?.type)

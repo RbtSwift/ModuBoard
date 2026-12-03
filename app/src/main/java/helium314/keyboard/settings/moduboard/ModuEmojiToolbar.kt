@@ -468,8 +468,7 @@ fun ModuToolbarKeysDialog(
     val context = LocalContext.current
     val prefs = context.prefs()
     val p = moduPalette()
-    var refresh by remember { mutableIntStateOf(0) }
-    var items by remember(refresh) {
+    var items by remember {
         mutableStateOf(mergeToolbarKeys(parseToolbarKeys(prefs.getString(prefKey, defaultValue)), ModuToolbarCatalog.names))
     }
     val visible = ModuToolbarCatalog.visibleKeys(aiEnabled)
@@ -513,7 +512,7 @@ fun ModuToolbarKeysDialog(
             items.forEachIndexed { index, state ->
                 if (state.name !in visibleNames) return@forEachIndexed
                 val info = ModuToolbarCatalog.info(state.name) ?: return@forEachIndexed
-                val position = items.indexOf(state)
+                val position = index
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -557,7 +556,7 @@ private fun ReorderButton(symbol: String, enabled: Boolean, onClick: () -> Unit)
     val p = moduPalette()
     Box(
         Modifier
-            .size(24.dp)
+            .size(32.dp)
             .clip(CircleShape)
             .background(p.surfaceAlt)
             .clickable(enabled = enabled) { onClick() },

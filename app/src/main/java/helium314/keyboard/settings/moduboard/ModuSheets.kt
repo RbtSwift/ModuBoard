@@ -349,11 +349,21 @@ fun ModuKeyboardTestOverlay(onClose: () -> Unit) {
 data class ModuBackupEntry(val type: String, val value: String)
 
 @Serializable
+data class ModuPersonalWord(
+    val word: String,
+    val shortcut: String? = null,
+    val locale: String? = null,
+    val frequency: Int = 250,
+)
+
+@Serializable
 data class ModuBackupFile(
     val format: String = "modubackup",
-    val version: Int = 1,
+    val version: Int = 2,
     val createdAt: String,
     val entries: Map<String, ModuBackupEntry>,
+    val themes: List<ModuThemeFile> = emptyList(),
+    val personalWords: List<ModuPersonalWord> = emptyList(),
 )
 
 private val skippedBackupKeys = setOf(
@@ -362,9 +372,13 @@ private val skippedBackupKeys = setOf(
     Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_ID,
     Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID,
     ModuPrefs.LAST_BACKUP,
+    ModuPrefs.AI_KEY,
 )
 
-fun buildBackup(prefs: android.content.SharedPreferences): ModuBackupFile {
+fun buildBackup(prefs: android.content.SharedPreferences): ModuBackupFile =
+    buildBackup(null, prefs)
+
+fun buildBackup(context: android.content.Context?, prefs: android.content.SharedPreferences): ModuBackupFile {
     val entries = LinkedHashMap<String, ModuBackupEntry>()
     prefs.all.forEach { (key, value) ->
         if (key in skippedBackupKeys) return@forEach
@@ -377,33 +391,91 @@ fun buildBackup(prefs: android.content.SharedPreferences): ModuBackupFile {
             is Set<*> -> entries[key] = ModuBackupEntry("stringset", value.filterIsInstance<String>().joinToString("\u001F"))
         }
     }
+    val themes = runCatching { readThemeStore(prefs).themes }.getOrDefault(emptyList())
+    val personalWords = if (context == null) emptyList() else readPersonalDictionaryWords(context)
     val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date())
-    return ModuBackupFile(createdAt = stamp, entries = entries)
+    return ModuBackupFile(createdAt = stamp, entries = entries, themes = themes, personalWords = personalWords)
 }
+
+fun readPersonalDictionaryWords(context: android.content.Context): List<ModuPersonalWord> = runCatching {
+    val result = mutableListOf<ModuPersonalWord>()
+    val cursor = context.contentResolver.query(
+        android.provider.UserDictionary.Words.CONTENT_URI,
+        arrayOf(
+            android.provider.UserDictionary.Words.WORD,
+            android.provider.UserDictionary.Words.SHORTCUT,
+            android.provider.UserDictionary.Words.LOCALE,
+            android.provider.UserDictionary.Words.FREQUENCY,
+        ),
+        null, null, null,
+    )
+    cursor?.use {
+        val wordIdx = it.getColumnIndex(android.provider.UserDictionary.Words.WORD)
+        val shortcutIdx = it.getColumnIndex(android.provider.UserDictionary.Words.SHORTCUT)
+        val localeIdx = it.getColumnIndex(android.provider.UserDictionary.Words.LOCALE)
+        val freqIdx = it.getColumnIndex(android.provider.UserDictionary.Words.FREQUENCY)
+        while (it.moveToNext()) {
+            val word = if (wordIdx >= 0) it.getString(wordIdx) else null
+            if (word.isNullOrBlank()) continue
+            result += ModuPersonalWord(
+                word = word,
+                shortcut = if (shortcutIdx >= 0) it.getString(shortcutIdx) else null,
+                locale = if (localeIdx >= 0) it.getString(localeIdx) else null,
+                frequency = if (freqIdx >= 0) it.getInt(freqIdx) else 250,
+            )
+        }
+    }
+    result
+}.getOrDefault(emptyList())
 
 fun validateBackup(file: ModuBackupFile?): String? {
     if (file == null) return "JSON inválido ou formato desconhecido"
     if (file.format != "modubackup") return "formato esperado: modubackup"
-    if (file.version != 1) return "versão ${file.version} não suportada"
+    if (file.version !in 1..2) return "versão ${file.version} não suportada"
     if (file.entries.isEmpty()) return "o backup está vazio"
     return null
 }
 
 fun restoreBackup(context: Context, file: ModuBackupFile) {
+    restoreBackup(context, file, restorePrefs = true, restoreThemes = true, restorePersonal = true)
+}
+
+fun restoreBackup(
+    context: Context,
+    file: ModuBackupFile,
+    restorePrefs: Boolean = true,
+    restoreThemes: Boolean = true,
+    restorePersonal: Boolean = true,
+) {
     val prefs = context.prefs()
-    prefs.edit {
-        file.entries.forEach { (key, entry) ->
-            when (entry.type) {
-                "bool" -> entry.value.toBooleanStrictOrNull()?.let { putBoolean(key, it) }
-                "int" -> entry.value.toIntOrNull()?.let { putInt(key, it) }
-                "long" -> entry.value.toLongOrNull()?.let { putLong(key, it) }
-                "float" -> entry.value.toFloatOrNull()?.let { putFloat(key, it) }
-                "string" -> putString(key, entry.value)
-                "stringset" -> putStringSet(key, entry.value.split('\u001F').filter { it.isNotEmpty() }.toSet())
+    if (restorePrefs) {
+        prefs.edit {
+            file.entries.forEach { (key, entry) ->
+                if (key in skippedBackupKeys) return@forEach
+                when (entry.type) {
+                    "bool" -> entry.value.toBooleanStrictOrNull()?.let { putBoolean(key, it) }
+                    "int" -> entry.value.toIntOrNull()?.let { putInt(key, it) }
+                    "long" -> entry.value.toLongOrNull()?.let { putLong(key, it) }
+                    "float" -> entry.value.toFloatOrNull()?.let { putFloat(key, it) }
+                    "string" -> putString(key, entry.value)
+                    "stringset" -> putStringSet(key, entry.value.split('\u001F').filter { it.isNotEmpty() }.toSet())
+                }
+            }
+        }
+        file.entries.keys.forEach { applyPrefChange(context, it) }
+    }
+    if (restoreThemes) {
+        writeThemeStore(prefs, helium314.keyboard.settings.moduboard.ModuThemeStore(file.themes))
+    }
+    if (restorePersonal) {
+        file.personalWords.forEach { pw ->
+            runCatching {
+                android.provider.UserDictionary.Words.addWord(
+                    context, pw.word, pw.frequency, pw.shortcut, pw.locale?.let { java.util.Locale.forLanguageTag(it) },
+                )
             }
         }
     }
-    file.entries.keys.forEach { applyPrefChange(context, it) }
 }
 
 @Composable

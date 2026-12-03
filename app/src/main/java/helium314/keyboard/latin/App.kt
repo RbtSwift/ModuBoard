@@ -28,6 +28,7 @@ class App : Application() {
         val scope = CoroutineScope(Dispatchers.Default)
         scope.launch { // do some uncritical work in background for faster startup
             SupportedEmojis.load(this@App)
+            helium314.keyboard.latin.utils.DictionaryInfoUtils.provisionBundledDictionaries(this@App)
             LayoutUtilsCustom.removeMissingLayouts(this@App)
             val packageInfo = packageManager.getPackageInfo(packageName, 0)
             @Suppress("DEPRECATION")

@@ -6,6 +6,7 @@
 package helium314.keyboard.latin.utils
 
 import android.content.Context
+import helium314.keyboard.latin.BuildConfig
 import android.text.TextUtils
 import com.android.inputmethod.latin.utils.BinaryDictionaryUtils
 import helium314.keyboard.latin.dictionary.Dictionary
@@ -155,6 +156,29 @@ object DictionaryInfoUtils {
 
     fun getAssetsDictionaryList(context: Context): Array<String>? =
         runCatching { context.assets.list(ASSETS_DICTIONARY_FOLDER) }.getOrNull()
+
+    /**
+     * Provisiona idempotentemente os dicionários embutidos em `assets/dicts/` para o cache
+     * de `files/dicts/<locale>/`, sem sobrescrever arquivos já existentes nem reinstalar
+     * após exclusão manual pelo usuário (controlado por flag de versão).
+     */
+    @JvmStatic
+    fun provisionBundledDictionaries(context: Context) {
+        val prefs = context.prefs()
+        val provisionedVersion = prefs.getInt("modu_bundled_dicts_version", 0)
+        if (provisionedVersion >= BuildConfig.VERSION_CODE) return
+        runCatching {
+            getAssetsDictionaryList(context)?.forEach { fileName ->
+                val locale = runCatching { extractLocaleFromAssetsDictionaryFile(fileName) }.getOrNull() ?: return@forEach
+                val cacheDir = getCacheDirectoryForLocale(locale, context) ?: return@forEach
+                val target = File(cacheDir, "${fileName.substringBefore("_")}.dict")
+                if (!target.exists()) {
+                    extractAssetsDictionary(fileName, locale, context)
+                }
+            }
+        }
+        prefs.edit().putInt("modu_bundled_dicts_version", BuildConfig.VERSION_CODE).apply()
+    }
 
     @JvmStatic
     fun looksValidForDictionaryInsertion(text: CharSequence, spacingAndPunctuations: SpacingAndPunctuations): Boolean {
