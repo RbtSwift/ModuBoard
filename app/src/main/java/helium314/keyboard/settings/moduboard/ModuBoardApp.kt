@@ -75,6 +75,7 @@ fun ModuBoardApp() {
     var route by remember { mutableStateOf<ModuRoute>(ModuRoute.Home) }
     var searchOpen by remember { mutableStateOf(false) }
     var themeStudioOpen by remember { mutableStateOf(false) }
+    var themeStudioEditId by remember { mutableStateOf<String?>(null) }
     var keyboardTestOpen by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
     var stateVersion by remember { mutableIntStateOf(0) }
@@ -102,6 +103,7 @@ fun ModuBoardApp() {
         BackHandler(enabled = !onboarding && searchOpen) { searchOpen = false }
         BackHandler(enabled = !onboarding && (themeStudioOpen || keyboardTestOpen)) {
             themeStudioOpen = false
+            themeStudioEditId = null
             keyboardTestOpen = false
         }
 
@@ -138,7 +140,7 @@ fun ModuBoardApp() {
                                     stateVersion = stateVersion,
                                     onOpenSearch = { searchOpen = true },
                                     onOpenCategory = { route = ModuRoute.Category(it) },
-                                    onOpenThemeStudio = { themeStudioOpen = true },
+                                    onOpenThemeStudio = { themeStudioEditId = null; themeStudioOpen = true },
                                     onOpenOnboarding = { onboarding = true },
                                     onNotify = ::notify,
                                 )
@@ -154,7 +156,8 @@ fun ModuBoardApp() {
                                 onBack = { route = ModuRoute.Home },
                                 navigate = navigate,
                                 onOpenModule = { route = ModuRoute.Module(it) },
-                                onOpenThemeStudio = { themeStudioOpen = true },
+                                onOpenThemeStudio = { themeStudioEditId = null; themeStudioOpen = true },
+                                onEditTheme = { id -> themeStudioEditId = id; themeStudioOpen = true },
                                 onOpenOnboarding = { onboarding = true },
                                 onNotify = ::notify,
                             )
@@ -191,7 +194,7 @@ fun ModuBoardApp() {
                             is ModuSearchTarget.Module -> route = ModuRoute.Module(target.module)
                             is ModuSearchTarget.Legacy -> navigate(target.destination)
                             ModuSearchTarget.KeyboardTest -> keyboardTestOpen = true
-                            ModuSearchTarget.ThemeStudio -> themeStudioOpen = true
+                            ModuSearchTarget.ThemeStudio -> { themeStudioEditId = null; themeStudioOpen = true }
                             ModuSearchTarget.Onboarding -> {
                                 onboarding = true
                                 route = ModuRoute.Home
@@ -202,11 +205,12 @@ fun ModuBoardApp() {
             }
             if (themeStudioOpen) {
                 ModuThemeStudioOverlay(
+                    editThemeId = themeStudioEditId,
                     onClose = {
                         themeStudioOpen = false
+                        themeStudioEditId = null
                         stateVersion++
                     },
-                    navigate = navigate,
                     onNotify = ::notify,
                 )
             }

@@ -314,7 +314,7 @@ enum class ModuGlyph {
     GLOBE, KEYBOARD, SPELLCHECK, PALETTE, SMILE, TOP_BAR, BOOK, INFO,
     SPARKLES, CLIPBOARD, MOVE, TYPE, LANGUAGES, WAND, GLIDE, COLUMNS, EYE_OFF, USB,
     SEARCH, HOME, GRID, BACK, CLOSE, CHECK, CHEVRON_DOWN, CHEVRON_RIGHT, PLUS, TRASH,
-    MONITOR, SUN, MOON, RESET, SHIELD, SEND, COPY,
+    MONITOR, SUN, MOON, RESET, SHIELD, SEND, COPY, PENCIL, IMAGE,
 }
 
 @Composable
@@ -564,6 +564,21 @@ fun ModuIcon(
             }
             ModuGlyph.PLUS -> {
                 line(12f, 5f, 12f, 19f); line(5f, 12f, 19f, 12f)
+            }
+            ModuGlyph.PENCIL -> {
+                line(5f, 19f, 6.4f, 15.4f)
+                line(6.4f, 15.4f, 15.8f, 6f)
+                line(15.8f, 6f, 18.2f, 8.4f)
+                line(18.2f, 8.4f, 8.8f, 17.8f)
+                line(8.8f, 17.8f, 5f, 19f)
+            }
+            ModuGlyph.IMAGE -> {
+                roundRect(3.2f, 4.8f, 17.6f, 14.4f, 2.4f)
+                drawCircle(color, 1.35f * s, p(8.6f, 9.6f))
+                line(4.8f, 17.6f, 10.2f, 12.4f)
+                line(10.2f, 12.4f, 13.8f, 16f)
+                line(13.8f, 16f, 16.4f, 13.6f)
+                line(16.4f, 13.6f, 20f, 17f)
             }
             ModuGlyph.TRASH -> {
                 line(4.5f, 7f, 19.5f, 7f)

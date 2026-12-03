@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,6 +58,7 @@ fun ModuCategoryScreen(
     navigate: (String) -> Unit,
     onOpenModule: (ModuModuleKey) -> Unit,
     onOpenThemeStudio: () -> Unit,
+    onEditTheme: (String) -> Unit,
     onOpenOnboarding: () -> Unit,
     onNotify: (String) -> Unit,
 ) {
@@ -77,7 +80,7 @@ fun ModuCategoryScreen(
             ModuCategory.LANGUAGES -> LanguagesCategory(navigate, onOpenModule, onNotify, forceAdvanced)
             ModuCategory.KEYBOARD_LAYOUT -> KeyboardLayoutCategory(onNotify, forceAdvanced)
             ModuCategory.TYPING_CORRECTION -> TypingCategory(onNotify, forceAdvanced)
-            ModuCategory.APPEARANCE_THEMES -> AppearanceCategory(navigate, onOpenThemeStudio, forceAdvanced)
+            ModuCategory.APPEARANCE_THEMES -> AppearanceCategory(navigate, onOpenThemeStudio, onEditTheme, onNotify, forceAdvanced)
             ModuCategory.EMOJIS -> EmojisCategory(navigate, forceAdvanced)
             ModuCategory.TOP_BAR -> TopBarCategory(navigate, forceAdvanced)
             ModuCategory.DICTIONARIES_BACKUP -> DictionariesCategory(navigate, onNotify, forceAdvanced)
@@ -796,71 +799,302 @@ private fun TypingCategory(onNotify: (String) -> Unit, forceAdvanced: Boolean) {
 
 // 4 — Aparência & Temas
 @Composable
-private fun AppearanceCategory(navigate: (String) -> Unit, onOpenThemeStudio: () -> Unit, forceAdvanced: Boolean) {
+private fun AppearanceCategory(
+    navigate: (String) -> Unit,
+    onOpenThemeStudio: () -> Unit,
+    onEditTheme: (String) -> Unit,
+    onNotify: (String) -> Unit,
+    forceAdvanced: Boolean,
+) {
     val context = LocalContext.current
     val prefs = context.prefs()
     val p = moduPalette()
-    val themeName = themeDisplayName(prefs)
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ModuCard {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Aparência do aplicativo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
-                val appAppearance by ModuAppearance.mode.collectAsState()
-                ModuSegmented(
-                    options = ModuAppearanceMode.entries.map { it.label to it.id },
-                    selected = appAppearance.id,
-                    onSelect = { ModuAppearance.set(context, ModuAppearanceMode.from(it)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    glyphs = listOf(ModuGlyph.MONITOR, ModuGlyph.SUN, ModuGlyph.MOON),
+    var refresh by remember { mutableIntStateOf(0) }
+    val store = remember(refresh) { readThemeStore(prefs) }
+    val currentKey = readString(prefs, Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
+    var selection by remember { mutableStateOf<ModuThemeSelection?>(null) }
+    val activeSelection = selection ?: remember(store, currentKey) { resolveThemeSelection(store, prefs) }
+    var borders by remember { mutableStateOf(prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)) }
+    var showIcons by remember { mutableStateOf(false) }
+    var showSpaceText by remember { mutableStateOf(false) }
+    var spaceText by remember { mutableStateOf(readString(prefs, Settings.PREF_SPACE_BAR_TEXT, Defaults.PREF_SPACE_BAR_TEXT)) }
+
+    val landscapeLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val ok = runCatching {
+            helium314.keyboard.latin.common.FileUtils.copyContentUriToNewFile(
+                uri, context, Settings.getCustomBackgroundFile(context, false, true)
+            )
+            helium314.keyboard.latin.common.FileUtils.copyContentUriToNewFile(
+                uri, context, Settings.getCustomBackgroundFile(context, true, true)
+            )
+            Settings.clearCachedBackgroundImages()
+            helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload()
+            true
+        }.getOrDefault(false)
+        onNotify(if (ok) "Imagem de paisagem definida" else "Não foi possível ler a imagem")
+        refresh++
+    }
+    val fontLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val target = Settings.getCustomFontFile(context)
+        val ok = runCatching {
+            helium314.keyboard.latin.common.FileUtils.copyContentUriToNewFile(uri, context, target)
+            android.graphics.Typeface.createFromFile(target) != null
+        }.getOrDefault(false)
+        if (!ok) {
+            runCatching { target.delete() }
+            onNotify("Fonte inválida — use um .ttf ou .otf")
+        } else {
+            applyPrefChange(context, ModuPrefs.THEME_NAME)
+            onNotify("Fonte personalizada aplicada")
+        }
+        refresh++
+    }
+
+    CompositionLocalProvider(LocalModuRefresh provides refresh) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            ModuCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Aparência do aplicativo", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                    val appAppearance by ModuAppearance.mode.collectAsState()
+                    ModuSegmented(
+                        options = ModuAppearanceMode.entries.map { it.label to it.id },
+                        selected = appAppearance.id,
+                        onSelect = { ModuAppearance.set(context, ModuAppearanceMode.from(it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        glyphs = listOf(ModuGlyph.MONITOR, ModuGlyph.SUN, ModuGlyph.MOON),
+                    )
+                }
+            }
+
+            ModuCard {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        Modifier.size(38.dp).clip(CircleShape).background(ModuCategory.APPEARANCE_THEMES.accent.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) { ModuIcon(ModuGlyph.PALETTE, size = 19.dp, color = ModuCategory.APPEARANCE_THEMES.accent) }
+                    Column(Modifier.weight(1f)) {
+                        Text("Tema atual: ${themeDisplayName(prefs)}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+                        Text("Galeria visual, prévia e Estúdio de Temas", fontSize = 12.sp, color = p.textSecondary)
+                    }
+                }
+                ModuDivider()
+                Column(Modifier.padding(12.dp)) {
+                    ModuThemeGallery(
+                        store = store,
+                        selection = activeSelection,
+                        borders = borders,
+                        onBordersChange = {
+                            borders = it
+                            prefs.edit { putBoolean(Settings.PREF_THEME_KEY_BORDERS, it) }
+                            applyPrefChange(context, Settings.PREF_THEME_KEY_BORDERS)
+                        },
+                        onSelect = { selection = it },
+                        onCreate = onOpenThemeStudio,
+                        onEdit = { theme -> onEditTheme(theme.id) },
+                        onDelete = { theme ->
+                            deleteTheme(prefs, theme.id)
+                            moduDeleteThemeImage(context, theme.id)
+                            if (theme.engineName == currentKey) {
+                                moduDeleteEngineTheme(prefs, theme.engineName)
+                                prefs.edit {
+                                    putString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
+                                    putString(ModuPrefs.THEME_NAME, "Padrão (Adwaita)")
+                                }
+                                applyGalleryPreset(context, moduGalleryPresets.first(), borders)
+                            }
+                            selection = null
+                            onNotify("Tema \"${theme.name}\" excluído")
+                            refresh++
+                        },
+                        onApply = {
+                            applyThemeSelection(context, activeSelection, borders)
+                            selection = activeSelection
+                            onNotify("Tema aplicado: ${activeSelection.displayName}")
+                            refresh++
+                        },
+                    )
+                }
+            }
+
+            CategoryCard {
+                PrefSelect(
+                    Settings.PREF_THEME_STYLE,
+                    "Estilo do tema",
+                    Defaults.PREF_THEME_STYLE,
+                    listOf("Arredondado" to "Rounded", "Material" to "Material", "Plano (Holo)" to "Holo"),
+                )
+                ModuToggleRow(
+                    "Bordas das teclas",
+                    "Delimita as teclas no teclado real",
+                    borders,
+                ) { enabled ->
+                    borders = enabled
+                    prefs.edit { putBoolean(Settings.PREF_THEME_KEY_BORDERS, enabled) }
+                    applyPrefChange(context, Settings.PREF_THEME_KEY_BORDERS)
+                    refresh++
+                }
+                PrefSelect(
+                    Settings.PREF_ICON_STYLE,
+                    "Estilo dos ícones",
+                    Defaults.PREF_ICON_STYLE(prefs),
+                    listOf("Material" to "Material", "Arredondado" to "Rounded", "Holo" to "Holo"),
+                )
+                ModuActionRow(
+                    "Estúdio de Temas",
+                    "Criar, editar e exportar temas .modutheme",
+                    onClick = onOpenThemeStudio,
+                    divider = false,
                 )
             }
-        }
-        ModuCard {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(ModuCategory.APPEARANCE_THEMES.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                        ModuIcon(ModuGlyph.PALETTE, size = 19.dp, color = ModuCategory.APPEARANCE_THEMES.accent)
+
+            ModuAdvancedAccordion(forceAdvanced) {
+                ModuCard {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        PrefToggle(
+                            Settings.PREF_THEME_DAY_NIGHT,
+                            "Cores claro e noturno separadas",
+                            Defaults.PREF_THEME_DAY_NIGHT,
+                            "Usa a paleta noturna quando o sistema escurece",
+                        )
                     }
-                    Spacer(Modifier.size(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Tema atual: $themeName", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text)
-                        Text("Galeria, cores e estilos do teclado", fontSize = 12.sp, color = p.textSecondary)
+                    PrefToggle(
+                        Settings.PREF_NAVBAR_COLOR,
+                        "Cor da barra de navegação",
+                        Defaults.PREF_NAVBAR_COLOR,
+                        "Acompanha a cor do tema no teclado",
+                    )
+                    ModuActionRow(
+                        if (Settings.getCustomBackgroundFile(context, false, true).isFile()) "Trocar imagem de paisagem" else "Imagem de fundo em paisagem",
+                        "Foto separada, usada só com o teclado deitado",
+                        onClick = { landscapeLauncher.launch(arrayOf("image/*")) },
+                    )
+                    if (Settings.getCustomBackgroundFile(context, false, true).isFile()) {
+                        ModuActionRow(
+                            "Remover imagem de paisagem",
+                            "Volta a usar a foto do modo retrato",
+                            onClick = {
+                                Settings.getCustomBackgroundFile(context, false, true).delete()
+                                Settings.getCustomBackgroundFile(context, true, true).delete()
+                                Settings.clearCachedBackgroundImages()
+                                runCatching { helium314.keyboard.keyboard.KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+                                onNotify("Imagem de paisagem removida")
+                                refresh++
+                            },
+                        )
                     }
-                }
-                Spacer(Modifier.size(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ModuPillButton("Estúdio de Temas", onOpenThemeStudio, icon = ModuGlyph.WAND)
-                    ModuPillButton("Galeria", onOpenThemeStudio, variant = "secondary", icon = ModuGlyph.PALETTE)
+                    PrefToggle(
+                        Settings.PREF_ACCENT_SHIFTED_ICON,
+                        "Ícone de Shift deslocado",
+                        Defaults.PREF_ACCENT_SHIFTED_ICON,
+                    )
+                    ModuActionRow(
+                        "Personalizar ícones",
+                        "Escolher o desenho de cada tecla",
+                        onClick = {
+                            runCatching { helium314.keyboard.keyboard.internal.KeyboardIconsSet.instance.loadIcons(context) }
+                            showIcons = true
+                        },
+                    )
+                    ModuActionRow(
+                        "Texto da barra de espaço",
+                        if (spaceText.isBlank()) "Padrão: rótulo do idioma" else spaceText,
+                        onClick = { showSpaceText = true },
+                    )
+                    ModuActionRow(
+                        "Fonte personalizada",
+                        if (Settings.getCustomFontFile(context).isFile()) "Fonte carregada · toque para trocar" else "Escolher um arquivo .ttf ou .otf",
+                        onClick = { fontLauncher.launch(arrayOf("font/*", "application/octet-stream", "*/*")) },
+                    )
+                    if (Settings.getCustomFontFile(context).isFile()) {
+                        ModuActionRow(
+                            "Remover fonte personalizada",
+                            "Voltar para a fonte padrão do teclado",
+                            onClick = {
+                                runCatching { Settings.getCustomFontFile(context).delete() }
+                                applyPrefChange(context, ModuPrefs.THEME_NAME)
+                                onNotify("Fonte personalizada removida")
+                                refresh++
+                            },
+                        )
+                    }
+                    PrefFloatSlider(
+                        Settings.PREF_FONT_SCALE,
+                        "Escala da fonte do teclado",
+                        Defaults.PREF_FONT_SCALE,
+                        0.8f..1.3f,
+                        steps = 9,
+                        valueLabel = { percentLabel(it * 100f) },
+                    )
+                    PrefFloatSlider(
+                        Settings.PREF_HINT_FONT_SCALE,
+                        "Escala da fonte das dicas",
+                        Defaults.PREF_HINT_FONT_SCALE,
+                        0.7f..1.3f,
+                        steps = 11,
+                        valueLabel = { percentLabel(it * 100f) },
+                        divider = false,
+                    )
                 }
             }
         }
-        CategoryCard {
-            PrefSelect(
-                Settings.PREF_THEME_STYLE,
-                "Estilo do tema",
-                Defaults.PREF_THEME_STYLE,
-                listOf("Arredondado" to "Rounded", "Material" to "Material", "Plano (Holo)" to "Holo"),
-            )
-            PrefToggle(Settings.PREF_THEME_KEY_BORDERS, "Bordas das teclas", Defaults.PREF_THEME_KEY_BORDERS)
-            PrefSelect(
-                Settings.PREF_ICON_STYLE,
-                "Estilo dos ícones",
-                Defaults.PREF_ICON_STYLE(prefs),
-                listOf("GNOME Adwaita" to "Material", "Arredondado" to "Rounded", "Holo" to "Holo"),
-            )
-            ModuActionRow("Galeria de temas", "Padrão, AMOLED Preto Puro, Material Dinâmico e temas personalizados", onClick = onOpenThemeStudio, divider = false)
+    }
+
+    if (showIcons) {
+        helium314.keyboard.settings.dialogs.CustomizeIconsDialog(Settings.PREF_CUSTOM_ICON_NAMES) {
+            showIcons = false
+            refresh++
         }
-        ModuAdvancedAccordion(forceAdvanced) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                PrefToggle(Settings.PREF_THEME_DAY_NIGHT, "Cores claro e noturno separadas", Defaults.PREF_THEME_DAY_NIGHT, "Segue o modo do sistema")
-            }
-            ModuActionRow("Cores do tema (claro)", "Editor completo de cores", onClick = { navigate(SettingsDestination.Colors + themeName) })
-            ModuActionRow("Cores do tema (noturno)", "Editor completo de cores escuras", onClick = { navigate(SettingsDestination.ColorsNight + themeName) })
-            PrefToggle(Settings.PREF_ACCENT_SHIFTED_ICON, "Ícone de Shift deslocado", Defaults.PREF_ACCENT_SHIFTED_ICON)
-            PrefFloatSlider(Settings.PREF_FONT_SCALE, "Escala da fonte das teclas", Defaults.PREF_FONT_SCALE, 0.8f..1.3f, steps = 9, valueLabel = { percentLabel(it * 100f) })
-            PrefFloatSlider(Settings.PREF_HINT_FONT_SCALE, "Escala da fonte das dicas", Defaults.PREF_HINT_FONT_SCALE, 0.7f..1.3f, steps = 11, valueLabel = { percentLabel(it * 100f) })
-            ModuActionRow("Imagem de fundo e fonte personalizada", "Retrato, paisagem e .ttf do teclado", onClick = { navigate(SettingsDestination.Appearance) }, divider = false)
+    }
+
+    if (showSpaceText) {
+        SpaceBarTextDialog(
+            initial = spaceText,
+            onDismiss = { showSpaceText = false },
+            onConfirm = { value ->
+                spaceText = value
+                prefs.edit { putString(Settings.PREF_SPACE_BAR_TEXT, value) }
+                applyPrefChange(context, Settings.PREF_SPACE_BAR_TEXT)
+                onNotify(if (value.isBlank()) "Texto da barra de espaço restaurado" else "Texto da barra de espaço atualizado")
+                showSpaceText = false
+                refresh++
+            },
+        )
+    }
+}
+
+@Composable
+private fun SpaceBarTextDialog(initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var value by remember { mutableStateOf(initial) }
+    val p = moduPalette()
+    ModuDialog("Texto da barra de espaço", "Deixe em branco para usar o padrão do idioma", onDismiss) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                .background(p.surfaceAlt)
+                .border(1.dp, p.border, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            androidx.compose.foundation.text.BasicTextField(
+                value = value,
+                onValueChange = { value = it },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.5.sp, color = p.text),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
+        ModuDialogActions("Salvar", { onConfirm(value.trim()) }, onDismiss)
     }
 }
 

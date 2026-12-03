@@ -73,7 +73,7 @@ fun themeDisplayName(prefs: android.content.SharedPreferences): String =
         "darker" -> "Escuro Profundo"
         "blue_gray" -> "Cinza Azulado"
         "holo_white" -> "Holo Branco"
-        else -> readString(prefs, Settings.PREF_THEME_COLORS, "light").replaceFirstChar { it.uppercase() }
+        else -> readString(prefs, ModuPrefs.THEME_NAME, readString(prefs, Settings.PREF_THEME_COLORS, "light").replaceFirstChar { it.uppercase() })
     }
 
 fun themeDisplayName(context: Context): String = themeDisplayName(context.prefs())
