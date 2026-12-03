@@ -99,7 +99,7 @@ fun ModuCategoryScreen(
             ModuCategory.TYPING_CORRECTION -> TypingCategory(onNotify, forceAdvanced)
             ModuCategory.APPEARANCE_THEMES -> AppearanceCategory(navigate, onOpenThemeStudio, onEditTheme, onNotify, forceAdvanced)
             ModuCategory.EMOJIS -> EmojisCategory(forceAdvanced)
-            ModuCategory.TOP_BAR -> TopBarCategory(forceAdvanced)
+            ModuCategory.TOP_BAR -> TopBarCategory(forceAdvanced, onNotify)
             ModuCategory.DICTIONARIES_BACKUP -> DictionariesCategory(navigate, onNotify, forceAdvanced)
             ModuCategory.SYSTEM_ABOUT -> SystemCategory(navigate, onOpenOnboarding, onNotify, forceAdvanced)
         }
@@ -1277,7 +1277,7 @@ private fun EmojiVersionRow(refreshKey: Int, onChanged: () -> Unit) {
 
 // 6 — Barra Superior
 @Composable
-private fun TopBarCategory(forceAdvanced: Boolean) {
+private fun TopBarCategory(forceAdvanced: Boolean, onNotify: (String) -> Unit = {}) {
     val context = LocalContext.current
     val prefs = context.prefs()
     val p = moduPalette()
@@ -1390,7 +1390,7 @@ private fun TopBarCategory(forceAdvanced: Boolean) {
             defaultValue = Defaults.PREF_TOOLBAR_KEYS,
             aiEnabled = aiEnabled,
             onDismiss = { showKeys = false; refresh++ },
-            onNotify = { refresh++ },
+            onNotify = { msg -> onNotify(msg); refresh++ },
         )
     }
     if (showPinned) {
@@ -1401,14 +1401,14 @@ private fun TopBarCategory(forceAdvanced: Boolean) {
             defaultValue = Defaults.PREF_PINNED_TOOLBAR_KEYS,
             aiEnabled = aiEnabled,
             onDismiss = { showPinned = false; refresh++ },
-            onNotify = { refresh++ },
+            onNotify = { msg -> onNotify(msg); refresh++ },
         )
     }
     if (showCodes) {
         ModuToolbarCodesDialog(
             aiEnabled = aiEnabled,
             onDismiss = { showCodes = false; refresh++ },
-            onNotify = { refresh++ },
+            onNotify = { msg -> onNotify(msg); refresh++ },
         )
     }
 }
