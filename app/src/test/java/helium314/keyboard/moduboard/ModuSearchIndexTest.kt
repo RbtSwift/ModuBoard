@@ -38,7 +38,8 @@ class ModuSearchIndexTest {
     @Test
     fun everyCategoryHasAdvancedEntries() {
         ModuCategory.entries.forEach { category ->
-            val advanced = index.filter { it.isAdvanced && it.category == category }
+            // itens avançados de módulos têm destino próprio (Module) e são validados em ModuModulesTest
+            val advanced = index.filter { it.isAdvanced && it.category == category && it.target is ModuSearchTarget.Category }
             assertTrue("${category.title} sem itens avançados", advanced.size >= 2)
             advanced.forEach { item ->
                 assertEquals(ModuSearchTarget.Category(category), item.target)
@@ -128,7 +129,8 @@ class ModuSearchIndexTest {
         val advanced = index.filter { it.isAdvanced }
         assertTrue("esperava dezenas de itens avançados", advanced.size >= 30)
         assertNotNull(advanced.firstOrNull())
-        assertFalse(advanced.any { it.breadcrumb.contains("Módulos") })
+        // itens avançados de módulos (Fase 6) usam a trilha "Módulos › … › Ajustes avançados"
+        assertTrue(advanced.any { it.breadcrumb.contains("Ajustes avançados") })
     }
 
     @Test
@@ -142,7 +144,8 @@ class ModuSearchIndexTest {
         val backup = first("backup")
         assertEquals(ModuCategory.DICTIONARIES_BACKUP, backup.category)
 
-        val restore = first("restaurar")
+        // "restaurar" também encontra o módulo Expansor (restaurar formato de data/hora).
+        val restore = searchModuItems(index, "restaurar").first { it.category == ModuCategory.DICTIONARIES_BACKUP }
         assertEquals(ModuCategory.DICTIONARIES_BACKUP, restore.category)
 
         val weight = first("peso das palavras")

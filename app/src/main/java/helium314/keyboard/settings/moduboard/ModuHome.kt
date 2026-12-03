@@ -395,7 +395,7 @@ fun ModuModulesScreen(
     val p = moduPalette()
     var refresh by remember { mutableIntStateOf(stateVersion) }
     var showResetDialog by remember { mutableStateOf(false) }
-    val activeCount = remember(refresh) { ModuModules.count { ModuPrefs.module(prefs, it.key) } }
+    val activeCount = remember(refresh) { ModuModuleState.activeCount(prefs) }
     val exclusive = remember { moduModule(ModuModuleKey.AI_ASSISTANT) }
     val natives = remember { ModuModules.filterNot { it.exclusive } }
 
@@ -431,7 +431,7 @@ fun ModuModulesScreen(
         }
 
         ModuSection("Módulo Exclusivo") {
-            val isOn = ModuPrefs.module(prefs, exclusive.key)
+            val isOn = ModuModuleState.isEnabled(prefs, exclusive.key)
             ModuCard(
                 onClick = { onOpenModule(exclusive.key) },
                 container = p.accent.copy(alpha = if (p.dark) 0.14f else 0.07f),
@@ -468,7 +468,7 @@ fun ModuModulesScreen(
                     }
                     Spacer(Modifier.width(8.dp))
                     ModuSwitch(isOn) { enabled ->
-                        ModuPrefs.setModule(prefs, exclusive.key, enabled)
+                        ModuModuleState.setEnabled(prefs, exclusive.key, enabled)
                         refresh++
                         onNotify(if (enabled) "Assistente de IA ativado" else "Assistente de IA desativado")
                     }
@@ -481,7 +481,7 @@ fun ModuModulesScreen(
         ModuSection("Módulos Nativos") {
             ModuCard {
                 natives.forEachIndexed { index, module ->
-                    val isOn = ModuPrefs.module(prefs, module.key)
+                    val isOn = ModuModuleState.isEnabled(prefs, module.key)
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -517,7 +517,7 @@ fun ModuModulesScreen(
                         }
                         Spacer(Modifier.width(6.dp))
                         ModuSwitch(isOn) { enabled ->
-                            ModuPrefs.setModule(prefs, module.key, enabled)
+                            ModuModuleState.setEnabled(prefs, module.key, enabled)
                             refresh++
                         }
                         Spacer(Modifier.width(4.dp))
@@ -532,13 +532,14 @@ fun ModuModulesScreen(
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showResetDialog = false },
             title = { Text("Redefinir padrão") },
-            text = { Text("Restaurar todos os 10 módulos para o estado padrão de fábrica?") },
+            text = { Text("Restaurar os 10 módulos para o estado padrão de fábrica? (${ModuModuleDefaults.activeCount()} ativos)") },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
-                    ModuModules.forEach { ModuPrefs.setModule(prefs, it.key, false) }
+                    ModuModuleState.resetToDefaults(prefs)
+                    ENGINE_KEYS.forEach { key -> applyPrefChange(context, key) }
                     refresh++
                     showResetDialog = false
-                    onNotify("Módulos padrão restaurados")
+                    onNotify("Módulos restaurados ao padrão (${ModuModuleState.activeCount(prefs)} de ${ModuModules.size} ativos)")
                 }) { Text("Redefinir") }
             },
             dismissButton = {

@@ -80,6 +80,7 @@ fun ModuDialogActions(
     onDismiss: () -> Unit,
     dismissLabel: String = "Cancelar",
     danger: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val p = moduPalette()
     Row(
@@ -98,8 +99,8 @@ fun ModuDialogActions(
             Row(
                 Modifier
                     .clip(CircleShape)
-                    .background(if (danger) p.danger.copy(alpha = 0.14f) else p.accent)
-                    .clickable { onConfirm() }
+                    .background((if (danger) p.danger.copy(alpha = 0.14f) else p.accent).copy(alpha = if (enabled) 1f else 0.45f))
+                    .clickable(enabled = enabled) { onConfirm() }
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             ) {
                 Text(

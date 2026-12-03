@@ -113,12 +113,13 @@ fun ModuModuleScreen(
     onBack: () -> Unit,
     navigate: (String) -> Unit,
     onNotify: (String) -> Unit,
+    forceAdvanced: Boolean = false,
 ) {
     val context = LocalContext.current
     val prefs = context.prefs()
     val p = moduPalette()
     val module = moduModule(moduleKey)
-    var enabled by remember(moduleKey) { mutableStateOf(ModuPrefs.module(prefs, moduleKey)) }
+    var enabled by remember(moduleKey) { mutableStateOf(ModuModuleState.isEnabled(prefs, moduleKey)) }
 
     Column(
         Modifier
@@ -128,7 +129,7 @@ fun ModuModuleScreen(
             .padding(top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ModuPageHeader(module.title, module.badge, onBack)
+        ModuPageHeader(module.title, if (module.exclusive) module.badge else null, onBack)
 
         ModuCard(
             container = if (enabled) p.accent.copy(alpha = if (p.dark) 0.12f else 0.06f) else p.surface,
@@ -145,7 +146,8 @@ fun ModuModuleScreen(
                 Spacer(Modifier.size(8.dp))
                 ModuSwitch(enabled) {
                     enabled = it
-                    ModuPrefs.setModule(prefs, moduleKey, it)
+                    ModuModuleState.setEnabled(prefs, moduleKey, it)
+                    ENGINE_KEYS.forEach { key -> applyPrefChange(context, key) }
                     onNotify((if (it) "Ativado: " else "Desativado: ") + module.title)
                 }
             }
@@ -153,10 +155,10 @@ fun ModuModuleScreen(
 
         when (moduleKey) {
             ModuModuleKey.AI_ASSISTANT -> AiAssistantModule(navigate, onNotify)
-            ModuModuleKey.CLIPBOARD -> ClipboardModule(navigate)
-            ModuModuleKey.CURSOR_TOUCHPAD -> CursorModule()
-            ModuModuleKey.TEXT_EXPANDER -> ExpanderModule(navigate)
-            ModuModuleKey.MULTILINGUAL -> MultilingualModule(navigate)
+            ModuModuleKey.CLIPBOARD -> ClipboardModule(enabled, forceAdvanced, onNotify)
+            ModuModuleKey.CURSOR_TOUCHPAD -> CursorModule(forceAdvanced)
+            ModuModuleKey.TEXT_EXPANDER -> ExpanderModule(enabled, forceAdvanced, onNotify)
+            ModuModuleKey.MULTILINGUAL -> MultilingualModule(enabled, forceAdvanced, onNotify)
             ModuModuleKey.KEY_POPUPS -> KeyPopupsModule(navigate)
             ModuModuleKey.GLIDE_TYPING -> GlideModule(navigate)
             ModuModuleKey.SPLIT_KEYBOARD -> SplitModule()
@@ -167,7 +169,7 @@ fun ModuModuleScreen(
 }
 
 @Composable
-private fun ModuleCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+internal fun ModuleCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     ModuCard { Column(Modifier.fillMaxWidth()) { content() } }
 }
 
@@ -430,136 +432,8 @@ private fun presetsFor(provider: AiProvider): List<String> = when (provider) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Área de Transferência
+// Os 4 módulos nativos de produtividade (Fase 6) vivem em ModuProductivityModules.kt
 // ---------------------------------------------------------------------------------------------
-
-@Composable
-private fun ClipboardModule(navigate: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ModuleCard {
-            PrefToggle(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, "Histórico da área de transferência", Defaults.PREF_ENABLE_CLIPBOARD_HISTORY, "Guarda o que você copiou no teclado")
-            PrefIntSlider(
-                Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME,
-                "Tempo de retenção",
-                Defaults.PREF_CLIPBOARD_HISTORY_RETENTION_TIME,
-                1..121,
-                valueLabel = { if (it > 120) "Sem limite" else "$it min" },
-            )
-            PrefToggle(Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST, "Fixados no topo", Defaults.PREF_CLIPBOARD_HISTORY_PINNED_FIRST)
-            PrefToggle(Settings.PREF_CLIPBOARD_USE_FILES, "Guardar imagens e arquivos", Defaults.PREF_CLIPBOARD_USE_FILES)
-            PrefIntSlider(
-                Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT,
-                "Limite de tamanho",
-                Defaults.PREF_CLIPBOARD_FILES_SIZE_LIMIT,
-                1..1001,
-                valueLabel = { if (it > 1000) "Sem limite" else "$it MB" },
-            )
-            PrefToggle(Settings.PREF_SUGGEST_CLIPBOARD_CONTENT, "Sugerir conteúdo copiado", Defaults.PREF_SUGGEST_CLIPBOARD_CONTENT)
-            PrefToggle(Settings.PREF_ABC_AFTER_CLIP, "Voltar ao alfabético após colar", false, divider = false)
-        }
-        ModuleCard {
-            ModuActionRow("Teclas da barra de clipboard", "Fixar, apagar, colar sem formatação", onClick = { navigate(SettingsDestination.Toolbar) })
-            ModuActionRow("Layout da linha inferior", "Padrão, compacto ou estendido", onClick = { navigate(SettingsDestination.Layouts) }, divider = false)
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Cursor & Touchpad
-// ---------------------------------------------------------------------------------------------
-
-@Composable
-private fun CursorModule() {
-    val context = LocalContext.current
-    val prefs = context.prefs()
-    val horizontalOptions = listOf(
-        "Mover cursor" to "MOVE_CURSOR",
-        "Trocar idioma" to "SWITCH_LANGUAGE",
-        "Alternar teclado numérico" to "TOGGLE_NUMPAD",
-        "Alternar D-pad" to "TOGGLE_DPAD",
-        "Nenhuma ação" to "NONE",
-    )
-    val verticalOptions = horizontalOptions + listOf("Modo touchpad" to "TOUCHPAD_MODE", "Ocultar teclado" to "HIDE_KEYBOARD")
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ModuleCard {
-            PrefSelect(Settings.PREF_SPACE_HORIZONTAL_SWIPE, "Deslize horizontal na barra de espaço", readString(prefs, Settings.PREF_SPACE_HORIZONTAL_SWIPE, "MOVE_CURSOR"), horizontalOptions)
-            PrefSelect(Settings.PREF_SPACE_VERTICAL_SWIPE, "Deslize vertical na barra de espaço", readString(prefs, Settings.PREF_SPACE_VERTICAL_SWIPE, "NONE"), verticalOptions)
-            PrefToggle(Settings.PREF_DELETE_SWIPE, "Deslizar na tecla apagar", Defaults.PREF_DELETE_SWIPE, "Apaga palavras inteiras em vez de letras")
-            PrefToggle(Settings.PREF_TOOLBAR_SWIPE_DOWN_TO_HIDE, "Ocultar teclado com deslize para baixo", true)
-            PrefToggle(Settings.PREF_SHOW_DPAD_KEY, "Tecla D-pad", Defaults.PREF_SHOW_DPAD_KEY)
-        }
-        ModuleCard {
-            PrefIntSlider(Settings.PREF_LANGUAGE_SWIPE_DISTANCE, "Distância para trocar de idioma", Defaults.PREF_LANGUAGE_SWIPE_DISTANCE, 1..40, valueLabel = { "nível $it" })
-            PrefIntSlider(Settings.PREF_TOUCHPAD_SENSITIVITY, "Sensibilidade do touchpad", Defaults.PREF_TOUCHPAD_SENSITIVITY, 10..100, valueLabel = { "$it%" })
-            PrefToggle(Settings.PREF_TOUCHPAD_EDGE_SCROLL, "Rolagem nas bordas do touchpad", true, divider = false)
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Expansor de Texto
-// ---------------------------------------------------------------------------------------------
-
-@Composable
-private fun ExpanderModule(navigate: (String) -> Unit) {
-    val context = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ModuleCard {
-            PrefToggle(Settings.PREF_AUTOCORRECT_SHORTCUTS, "Correção automática de atalhos", Defaults.PREF_AUTOCORRECT_SHORTCUTS, "Expande atalhos ao digitar")
-            ModuActionRow("Atalhos (Atalho → Frase)", "Criar, editar e excluir no dicionário pessoal", onClick = { navigate(SettingsDestination.PersonalDictionaries) })
-            ModuActionRow("Dicionário pessoal", "Palavras e frases por idioma", onClick = { navigate(SettingsDestination.PersonalDictionaries) }, divider = false)
-        }
-        ModuleCard {
-            var format by remember { mutableStateOf(readString(context.prefs(), Settings.PREF_TIMESTAMP_FORMAT, Defaults.PREF_TIMESTAMP_FORMAT)) }
-            var preview by remember(format) { mutableStateOf(runCatching { helium314.keyboard.latin.utils.getTimestampFormatter(context) }.getOrNull()?.format(java.util.Calendar.getInstance().time) ?: "") }
-            ModuTextFieldRow(
-                "Formato da tecla de data/hora",
-                format,
-                { new ->
-                    format = new
-                    if (helium314.keyboard.latin.utils.checkTimestampFormat(new)) {
-                        context.prefs().edit { putString(Settings.PREF_TIMESTAMP_FORMAT, new) }
-                        applyPrefChange(context, Settings.PREF_TIMESTAMP_FORMAT)
-                        preview = runCatching { helium314.keyboard.latin.utils.getTimestampFormatter(context) }.getOrNull()?.format(java.util.Calendar.getInstance().time) ?: preview
-                    }
-                },
-                placeholder = Defaults.PREF_TIMESTAMP_FORMAT,
-                subtitle = "Prévia: $preview",
-            )
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Modo Multilíngue
-// ---------------------------------------------------------------------------------------------
-
-@Composable
-private fun MultilingualModule(navigate: (String) -> Unit) {
-    val context = LocalContext.current
-    val prefs = context.prefs()
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ModuleCard {
-            PrefToggle(Settings.PREF_SAVE_SUBTYPE_PER_APP, "Salvar idioma por aplicativo", Defaults.PREF_SAVE_SUBTYPE_PER_APP, "Cada app lembra o idioma usado")
-            PrefToggle(Settings.PREF_SHOW_LANGUAGE_SWITCH_KEY, "Tecla de troca de idioma", Defaults.PREF_SHOW_LANGUAGE_SWITCH_KEY)
-            PrefSelect(
-                Settings.PREF_LANGUAGE_SWITCH_KEY,
-                "Comportamento da tecla",
-                readString(prefs, Settings.PREF_LANGUAGE_SWITCH_KEY, Defaults.PREF_LANGUAGE_SWITCH_KEY),
-                listOf(
-                    "Trocar idioma" to "internal",
-                    "Trocar para outros métodos de entrada" to "input_method",
-                    "Trocar ambos" to "both",
-                ),
-            )
-            PrefToggle(Settings.PREF_SPACE_TO_CHANGE_LANG, "Pressão longa na barra de espaço", false, "Troca o idioma ao segurar o espaço", divider = false)
-        }
-        ModuleCard {
-            ModuActionRow("Idiomas simultâneos", "Escolher os idiomas secundários do teclado", onClick = { navigate(SettingsDestination.Languages) })
-            ModuActionRow("Idiomas ativados", "Adicionar ou remover idiomas", onClick = { navigate(SettingsDestination.Languages) }, divider = false)
-        }
-    }
-}
 
 // ---------------------------------------------------------------------------------------------
 // Atalhos nas Teclas

@@ -28,9 +28,15 @@ class ModuSearchTest {
         val advanced = index.filter { it.isAdvanced }
         assertTrue(advanced.size >= 8)
         advanced.forEach { item ->
-            val target = item.target as? ModuSearchTarget.Category
-            assertNotNull("item avançado sem categoria: ${item.id}", target)
-            assertTrue(target!!.category in ModuCategory.entries)
+            // Ajustes avançados de módulos (Fase 6) abrem o módulo já expandido.
+            val categoryTarget = item.target as? ModuSearchTarget.Category
+            val moduleTarget = (item.target as? ModuSearchTarget.Module)
+            assertTrue(
+                "item avançado sem destino válido: ${item.id}",
+                categoryTarget != null || moduleTarget?.advanced == true,
+            )
+            assertNotNull("item avançado sem categoria: ${item.id}", item.category)
+            assertTrue(item.category!! in ModuCategory.entries)
         }
     }
 

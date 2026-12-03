@@ -53,7 +53,7 @@ private sealed interface ModuRoute {
     data object Home : ModuRoute
     data object Modules : ModuRoute
     data class Category(val category: ModuCategory, val advanced: Boolean = false) : ModuRoute
-    data class Module(val key: ModuModuleKey) : ModuRoute
+    data class Module(val key: ModuModuleKey, val advanced: Boolean = false) : ModuRoute
 }
 
 @Composable
@@ -145,11 +145,13 @@ fun ModuBoardApp() {
                                     onNotify = ::notify,
                                 )
                             }
-                            is ModuRoute.Modules -> ModuModulesScreen(
-                                stateVersion = stateVersion,
-                                onOpenModule = { route = ModuRoute.Module(it) },
-                                onNotify = ::notify,
-                            )
+                            is ModuRoute.Modules -> androidx.compose.runtime.key(stateVersion) {
+                                ModuModulesScreen(
+                                    stateVersion = stateVersion,
+                                    onOpenModule = { route = ModuRoute.Module(it) },
+                                    onNotify = ::notify,
+                                )
+                            }
                             is ModuRoute.Category -> ModuCategoryScreen(
                                 category = current.category,
                                 forceAdvanced = current.advanced,
@@ -163,9 +165,10 @@ fun ModuBoardApp() {
                             )
                             is ModuRoute.Module -> ModuModuleScreen(
                                 moduleKey = current.key,
-                                onBack = { route = ModuRoute.Modules },
+                                onBack = { stateVersion++; route = ModuRoute.Modules },
                                 navigate = navigate,
                                 onNotify = ::notify,
+                                forceAdvanced = current.advanced,
                             )
                         }
                     }
@@ -191,7 +194,7 @@ fun ModuBoardApp() {
                         searchOpen = false
                         when (val target = item.target) {
                             is ModuSearchTarget.Category -> route = ModuRoute.Category(target.category, item.isAdvanced)
-                            is ModuSearchTarget.Module -> route = ModuRoute.Module(target.module)
+                            is ModuSearchTarget.Module -> route = ModuRoute.Module(target.module, target.advanced)
                             is ModuSearchTarget.Legacy -> navigate(target.destination)
                             ModuSearchTarget.KeyboardTest -> keyboardTestOpen = true
                             ModuSearchTarget.ThemeStudio -> { themeStudioEditId = null; themeStudioOpen = true }

@@ -215,7 +215,7 @@ val ModuModules = listOf(
     ModuModule(
         ModuModuleKey.AI_ASSISTANT,
         "Assistente de IA",
-        "Slot superior acoplado acima das teclas para corrigir, formalizar, resumir e traduzir.",
+        "Corrige, formaliza, resume e traduz acima das teclas.",
         "Exclusivo · Slot Superior",
         true,
         Color(0xFFFF6EA0),
@@ -224,7 +224,7 @@ val ModuModules = listOf(
     ModuModule(
         ModuModuleKey.CLIPBOARD,
         "Área de Transferência",
-        "Histórico inteligente com itens fixados, retenção configurável e colagem rápida.",
+        "Histórico de cópias com fixados e colagem rápida.",
         "Nativo",
         false,
         Color(0xFF6366F1),
@@ -233,7 +233,7 @@ val ModuModules = listOf(
     ModuModule(
         ModuModuleKey.CURSOR_TOUCHPAD,
         "Cursor & Touchpad",
-        "Deslize na barra de espaço e na tecla apagar para navegar e editar com precisão.",
+        "Deslize no espaço e no apagar para navegar e editar.",
         "Nativo",
         false,
         Color(0xFF0891B2),
@@ -242,7 +242,7 @@ val ModuModules = listOf(
     ModuModule(
         ModuModuleKey.TEXT_EXPANDER,
         "Expansor de Texto",
-        "Expanda atalhos como @@ ou end em frases completas e insira data/hora rápida.",
+        "Atalhos viram frases e inserem data/hora.",
         "Nativo",
         false,
         Color(0xFF26A269),
@@ -251,7 +251,7 @@ val ModuModules = listOf(
     ModuModule(
         ModuModuleKey.MULTILINGUAL,
         "Modo Multilíngue",
-        "Escreva em múltiplos idiomas simultâneos e salve o idioma preferido por aplicativo.",
+        "Vários idiomas ao mesmo tempo e idioma por app.",
         "Nativo",
         false,
         Color(0xFF2E6B9E),
@@ -260,7 +260,7 @@ val ModuModules = listOf(
     ModuModule(
         ModuModuleKey.KEY_POPUPS,
         "Atalhos nas Teclas",
-        "Configure dicas visuais, teclas TLD (.com/.br), moedas e pontuação sob pressão longa.",
+        "Dicas visuais, TLD .com/.br, moedas e pontuação.",
         "Nativo",
         false,
         Color(0xFFE66100),
@@ -269,7 +269,7 @@ val ModuModules = listOf(
     ModuModule(
         ModuModuleKey.GLIDE_TYPING,
         "Digitação por Deslize",
-        "Deslize o dedo entre letras com trilha personalizável e prévia flutuante dinâmica.",
+        "Deslize entre letras com trilha e prévia flutuante.",
         "Nativo",
         false,
         Color(0xFF813D9C),
@@ -278,7 +278,7 @@ val ModuModules = listOf(
     ModuModule(
         ModuModuleKey.SPLIT_KEYBOARD,
         "Teclado Dividido",
-        "Separe o teclado ao meio em telas largas, modo paisagem ou aparelhos dobráveis.",
+        "Teclado separado ao meio em telas largas ou dobráveis.",
         "Nativo",
         false,
         Color(0xFFD93870),
@@ -287,7 +287,7 @@ val ModuModules = listOf(
     ModuModule(
         ModuModuleKey.PRIVACY_INCOGNITO,
         "Privacidade & Modo Anônimo",
-        "Pause o aprendizado de palavras e controle acesso a contatos e nomes de aplicativos.",
+        "Pausa o aprendizado e limita contatos e apps.",
         "Nativo",
         false,
         Color(0xFF475569),
@@ -296,7 +296,7 @@ val ModuModules = listOf(
     ModuModule(
         ModuModuleKey.PHYSICAL_KEYBOARD,
         "Teclado Físico",
-        "Atalhos Alt para emojis e barra superior dedicada ao usar teclados Bluetooth ou USB.",
+        "Atalhos Alt para emojis e barra para teclados USB.",
         "Nativo",
         false,
         Color(0xFF1C71D8),
@@ -1038,13 +1038,14 @@ fun ModuActionRow(
     onClick: (() -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
     divider: Boolean = true,
+    enabled: Boolean = true,
 ) {
     val p = moduPalette()
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .then(if (onClick != null) Modifier.clickable(enabled = enabled) { onClick() } else Modifier)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1054,7 +1055,11 @@ fun ModuActionRow(
                 title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (danger) p.danger else p.text,
+                color = when {
+                    !enabled -> p.textSecondary
+                    danger -> p.danger
+                    else -> p.text
+                },
                 lineHeight = 18.sp,
             )
             if (subtitle != null) Text(subtitle, fontSize = 12.sp, color = p.textSecondary, lineHeight = 16.sp)

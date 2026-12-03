@@ -25,7 +25,7 @@ data class ModuSearchItem(
 
 sealed interface ModuSearchTarget {
     data class Category(val category: ModuCategory) : ModuSearchTarget
-    data class Module(val module: ModuModuleKey) : ModuSearchTarget
+    data class Module(val module: ModuModuleKey, val advanced: Boolean = false) : ModuSearchTarget
     data class Legacy(val destination: String) : ModuSearchTarget
     data object KeyboardTest : ModuSearchTarget
     data object ThemeStudio : ModuSearchTarget
@@ -363,36 +363,105 @@ fun moduSearchIndex(): List<ModuSearchItem> = buildList {
                 "mod_${module.key.id}",
                 module.title,
                 module.description,
-                "Módulos › ${module.badge}",
+                "Módulos › ${module.title}",
                 ModuSearchTarget.Module(module.key),
                 keywords = moduleKeywords(module.key),
             )
         )
     }
+    moduModuleSearchItems().forEach { add(it) }
+}
 
-    // Fase 6: itens essenciais dos 4 módulos de produtividade
-    val moduleEssentials = listOf(
-        essential("mod_clipboard_retention", "Tempo de retenção do histórico", "Guardar por tempo limitado ou sem limite", ModuCategory.DICTIONARIES_BACKUP, listOf("area de transferencia", "clipboard", "retencao", "historico", "colar")),
-        essential("mod_clipboard_pinned", "Itens fixados no topo", "Manter itens fixados no topo do histórico", ModuCategory.DICTIONARIES_BACKUP, listOf("area de transferencia", "clipboard", "fixados", "pinned")),
-        essential("mod_cursor_horizontal", "Deslize horizontal na barra de espaço", "Mover cursor, touchpad, trocar idioma e mais", ModuCategory.KEYBOARD_LAYOUT, listOf("cursor", "touchpad", "deslize na barra", "barra de espaco", "horizontal")),
-        essential("mod_cursor_vertical", "Deslize vertical na barra de espaço", "Modo touchpad, ocultar teclado e mais", ModuCategory.KEYBOARD_LAYOUT, listOf("cursor", "touchpad", "deslize na barra", "vertical")),
-        essential("mod_cursor_delete", "Deslizar na tecla apagar", "Apagar letras ou palavras inteiras", ModuCategory.KEYBOARD_LAYOUT, listOf("cursor", "apagar", "delete")),
-        essential("mod_expander_shortcuts", "Atalhos (Atalho → Frase)", "Criar, editar e excluir atalhos de expansão", ModuCategory.TYPING_CORRECTION, listOf("expansor", "atalho", "shortcut", "timestamp", "frase")),
-        essential("mod_expander_timestamp", "Formato da tecla de data/hora", "Prévia ao vivo da data e hora", ModuCategory.TYPING_CORRECTION, listOf("expansor", "timestamp", "data", "hora", "formato")),
-        essential("mod_multilingual_secondary", "Idiomas secundários simultâneos", "Digitar em múltiplos idiomas ao mesmo tempo", ModuCategory.LANGUAGES, listOf("multilingue", "idiomas secundarios", "simultaneo", "trocar idioma")),
-        essential("mod_multilingual_switch_key", "Tecla de troca de idioma", "Alternar idioma ou outros teclados", ModuCategory.LANGUAGES, listOf("multilingue", "trocar idioma", "language switch", "tecla")),
-    )
-    // Make these open the module screen instead of category; remap target
-    moduleEssentials.forEach { item ->
-        val moduleTarget = when {
-            item.id.contains("clipboard") -> ModuSearchTarget.Module(ModuModuleKey.CLIPBOARD)
-            item.id.contains("cursor") -> ModuSearchTarget.Module(ModuModuleKey.CURSOR_TOUCHPAD)
-            item.id.contains("expander") || item.id.contains("expansor") -> ModuSearchTarget.Module(ModuModuleKey.TEXT_EXPANDER)
-            item.id.contains("multilingual") || item.id.contains("multiling") -> ModuSearchTarget.Module(ModuModuleKey.MULTILINGUAL)
-            else -> item.target
-        }
-        add(item.copy(target = moduleTarget, breadcrumb = "Módulos › ${moduModule(moduleTarget.let { (it as? ModuSearchTarget.Module)?.module ?: ModuModuleKey.CLIPBOARD }).title}"))
+/**
+ * Itens essenciais e avançados dos 4 módulos de produtividade (Fase 6).
+ * Itens avançados abrem o módulo já com a sanfona "Ajustes avançados" expandida.
+ */
+fun moduModuleSearchItems(): List<ModuSearchItem> {
+    fun categoryOf(module: ModuModuleKey): ModuCategory = when (module) {
+        ModuModuleKey.CLIPBOARD -> ModuCategory.DICTIONARIES_BACKUP
+        ModuModuleKey.CURSOR_TOUCHPAD -> ModuCategory.KEYBOARD_LAYOUT
+        ModuModuleKey.TEXT_EXPANDER -> ModuCategory.TYPING_CORRECTION
+        ModuModuleKey.MULTILINGUAL -> ModuCategory.LANGUAGES
+        else -> ModuCategory.SYSTEM_ABOUT
     }
+
+    fun item(
+        id: String,
+        title: String,
+        subtitle: String,
+        module: ModuModuleKey,
+        advanced: Boolean,
+        keywords: List<String>,
+    ) = ModuSearchItem(
+        id,
+        title,
+        subtitle,
+        "Módulos › ${moduModule(module).title}" + if (advanced) " › Ajustes avançados" else "",
+        ModuSearchTarget.Module(module, advanced),
+        isAdvanced = advanced,
+        keywords = keywords + listOf(moduModule(module).title.lowercase(), "modulo", "modulos"),
+        category = categoryOf(module),
+    )
+
+    return listOf(
+        // Área de transferência
+        item("mod_clipboard_retention", "Tempo de retenção do histórico", "5 min, 30 min, 2 horas ou sem limite", ModuModuleKey.CLIPBOARD, false,
+            listOf("area de transferencia", "area de transferência", "clipboard", "retencao", "retenção", "historico", "minutos", "horas", "sem limite", "colar", "copiado")),
+        item("mod_clipboard_pinned", "Manter itens fixados", "Fixados aparecem no topo do histórico", ModuModuleKey.CLIPBOARD, false,
+            listOf("area de transferencia", "clipboard", "fixados", "fixar", "pinned", "manter", "topo")),
+        item("mod_clipboard_files", "Imagens e arquivos no histórico", "Guardar imagens e arquivos copiados", ModuModuleKey.CLIPBOARD, false,
+            listOf("imagens", "arquivos", "clipboard", "area de transferencia", "tamanho", "mb")),
+        item("mod_clipboard_suggest", "Sugerir conteúdo copiado", "Mostrar o copiado na barra de sugestões", ModuModuleKey.CLIPBOARD, false,
+            listOf("sugerir", "sugestao", "clipboard", "copiado", "barra de sugestoes")),
+        item("mod_clipboard_abc", "Voltar ao alfabético após colar", "Fecha o painel de clipboard depois de colar", ModuModuleKey.CLIPBOARD, false,
+            listOf("alfabetico", "colar", "abc", "clipboard", "depois")),
+        item("mod_clipboard_keys", "Teclas da barra de área de transferência", "Ativar, reordenar e restaurar as teclas do clipboard", ModuModuleKey.CLIPBOARD, true,
+            listOf("barra de clipboard", "teclas", "ordenar", "reordenar", "clipboard toolbar", "barra de area de transferencia", "restaurar padrao")),
+        item("mod_clipboard_bottom", "Layout da linha inferior do clipboard", "Padrão ou com tecla de ação", ModuModuleKey.CLIPBOARD, true,
+            listOf("layout", "linha inferior", "clipboard", "bottom row", "clip bottom", "barra de clipboard")),
+
+        // Cursor & touchpad
+        item("mod_cursor_horizontal", "Deslize horizontal na barra de espaço", "Mover cursor, trocar idioma, numérico ou D-pad", ModuModuleKey.CURSOR_TOUCHPAD, false,
+            listOf("cursor", "touchpad", "deslize na barra", "barra de espaco", "horizontal", "mover cursor", "swipe")),
+        item("mod_cursor_vertical", "Deslize vertical na barra de espaço", "Modo touchpad, ocultar teclado e mais", ModuModuleKey.CURSOR_TOUCHPAD, false,
+            listOf("cursor", "touchpad", "deslize na barra", "vertical", "ocultar teclado", "swipe")),
+        item("mod_cursor_delete", "Deslizar na tecla apagar", "Apagar palavras inteiras ou letra por letra", ModuModuleKey.CURSOR_TOUCHPAD, false,
+            listOf("apagar", "delete", "backspace", "palavras", "cursor", "deslizar")),
+        item("mod_cursor_dpad", "Tecla D-pad", "Mostrar a tecla de setas na fileira inferior", ModuModuleKey.CURSOR_TOUCHPAD, false,
+            listOf("dpad", "d-pad", "setas", "cursor", "tecla")),
+        item("mod_cursor_hide", "Ocultar teclado ao deslizar para baixo", "Deslize para baixo na barra fecha o teclado", ModuModuleKey.CURSOR_TOUCHPAD, false,
+            listOf("ocultar teclado", "deslizar", "barra", "hide keyboard", "cursor")),
+        item("mod_cursor_distance", "Distância do deslize de idioma", "Sensibilidade do deslize na barra de espaço", ModuModuleKey.CURSOR_TOUCHPAD, true,
+            listOf("sensibilidade", "distancia", "deslize", "idioma", "cursor", "swipe distance")),
+        item("mod_cursor_sensitivity", "Sensibilidade do touchpad", "Velocidade do cursor no modo touchpad", ModuModuleKey.CURSOR_TOUCHPAD, true,
+            listOf("sensibilidade", "touchpad", "cursor", "velocidade", "modo touchpad")),
+        item("mod_cursor_edge", "Rolagem nas bordas do touchpad", "Rolar o texto deslizando na borda", ModuModuleKey.CURSOR_TOUCHPAD, true,
+            listOf("rolagem", "bordas", "touchpad", "scroll", "edge", "cursor")),
+
+        // Expansor de texto
+        item("mod_expander_shortcuts", "Atalhos (Atalho → Frase)", "Criar, editar e excluir atalhos de expansão", ModuModuleKey.TEXT_EXPANDER, false,
+            listOf("expansor", "atalho", "atalhos", "shortcut", "frase", "expansao", "text expander")),
+        item("mod_expander_automatic", "Expansão automática de atalhos", "Digite o atalho e ele vira a frase completa", ModuModuleKey.TEXT_EXPANDER, false,
+            listOf("expansor", "automatico", "atalho", "expansao", "frase")),
+        item("mod_expander_timestamp", "Formato de data e hora (timestamp)", "Prévia ao vivo e chips de formatos prontos", ModuModuleKey.TEXT_EXPANDER, false,
+            listOf("timestamp", "data e hora", "data", "hora", "formato", "expansor", "dd/mm/yyyy")),
+        item("mod_expander_timestamp_reset", "Restaurar formato padrão de data/hora", "Volta para o formato de fábrica do motor", ModuModuleKey.TEXT_EXPANDER, true,
+            listOf("timestamp", "data e hora", "restaurar", "padrao", "formato", "expansor")),
+
+        // Modo multilíngue
+        item("mod_multilingual_secondary", "Idiomas secundários simultâneos", "Digitar em vários idiomas ao mesmo tempo", ModuModuleKey.MULTILINGUAL, false,
+            listOf("multilingue", "idiomas secundarios", "simultaneos", "secundario", "idioma extra", "multilingual")),
+        item("mod_multilingual_switch_key", "Tecla de troca de idioma", "Mostrar a tecla de idioma na fileira inferior", ModuModuleKey.MULTILINGUAL, false,
+            listOf("multilingue", "trocar idioma", "language switch", "tecla", "idioma")),
+        item("mod_multilingual_behavior", "Comportamento da tecla de idioma", "Trocar idioma, outros teclados ou ambos", ModuModuleKey.MULTILINGUAL, false,
+            listOf("multilingue", "trocar idioma", "comportamento", "input method", "ambos")),
+        item("mod_multilingual_space", "Pressão longa na barra de espaço", "Segurar o espaço troca o idioma", ModuModuleKey.MULTILINGUAL, false,
+            listOf("multilingue", "trocar idioma", "barra de espaco", "pressao longa", "idioma")),
+        item("mod_multilingual_per_app", "Salvar idioma por aplicativo", "Cada app lembra o idioma usado", ModuModuleKey.MULTILINGUAL, false,
+            listOf("multilingue", "idioma por app", "por aplicativo", "salvar idioma", "subtype")),
+        item("mod_multilingual_clear", "Limpar idiomas secundários", "Voltar a digitar apenas no idioma principal", ModuModuleKey.MULTILINGUAL, true,
+            listOf("multilingue", "limpar", "idiomas secundarios", "principal", "remover idioma")),
+    )
 }
 
 fun categoryKeywords(category: ModuCategory): List<String> = when (category) {
