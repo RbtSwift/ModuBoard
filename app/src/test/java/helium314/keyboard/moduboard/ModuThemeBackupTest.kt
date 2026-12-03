@@ -83,4 +83,64 @@ class ModuThemeBackupTest {
         assertNotNull(validateBackup(parsed.copy(format = "outro")))
         assertNotNull(validateBackup(parsed.copy(entries = emptyMap())))
     }
+
+    @Test
+    fun backupV2PreviewCountsSkipSecretsAndRestoresSelectively() {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val prefs = context.prefs()
+        val theme = ModuThemeFile(name = "Meu tema", colors = listOf(ModuThemeColor("MAIN_BACKGROUND", 0xFF112233.toInt())))
+        prefs.edit().clear()
+            .putString(ModuPrefs.AI_KEY, "segredo-nao-deve-vazar")
+            .putString(ModuPrefs.LAST_BACKUP, "2026-01-01")
+            .putBoolean("modu_module_ai_assistant", true)
+            .putString("modu_int_teste", "12")
+            .apply()
+        writeThemeStore(prefs, ModuThemeStore(listOf(theme)))
+
+        val backup = buildBackup(context, prefs)
+        val jsonText = json.encodeToString(ModuBackupFile.serializer(), backup)
+        assertFalse("API key não pode ir para o backup", jsonText.contains("segredo-nao-deve-vazar"))
+        assertFalse(backup.entries.containsKey(ModuPrefs.AI_KEY))
+        assertFalse(backup.entries.containsKey(ModuPrefs.LAST_BACKUP))
+        assertEquals(1, backup.themes.size)
+        assertEquals("modubackup", backup.format)
+        assertEquals(2, backup.version)
+        assertNull(validateBackup(backup))
+
+        // prévia: contagens reais do arquivo
+        val preview = json.decodeFromString(ModuBackupFile.serializer(), jsonText)
+        assertTrue(preview.entries.isNotEmpty())
+        assertEquals(1, preview.themes.size)
+
+        // restauração seletiva: só preferências, tema salvo permanece intacto
+        prefs.edit().clear().putString("modu_int_teste", "0").apply()
+        writeThemeStore(prefs, ModuThemeStore(listOf(theme.copy(name = "Tema atual"))))
+        restoreBackup(context, preview, restorePrefs = true, restoreThemes = false, restorePersonal = false)
+        assertEquals("12", prefs.getString("modu_int_teste", null))
+        assertEquals(listOf("Tema atual"), readThemeStore(prefs).themes.map { it.name })
+
+        // restauração de temas quando marcada
+        restoreBackup(context, preview, restorePrefs = false, restoreThemes = true, restorePersonal = false)
+        assertEquals(listOf("Meu tema"), readThemeStore(prefs).themes.map { it.name })
+    }
+
+    @Test
+    fun corruptAndLegacyBackupsAreHandled() {
+        val broken = runCatching { json.decodeFromString(ModuBackupFile.serializer(), "{ nao é json }") }.getOrNull()
+        assertNull(broken)
+        assertNotNull("mensagem amigável para arquivo inválido", validateBackup(broken))
+
+        val v1 = ModuBackupFile(
+            version = 1,
+            createdAt = "2025-01-01",
+            entries = mapOf("modu_module_ai_assistant" to ModuBackupEntry("bool", "true")),
+            themes = emptyList(),
+            personalWords = emptyList(),
+        )
+        assertNull("v1 deve continuar válido", validateBackup(v1))
+        val context: Context = ApplicationProvider.getApplicationContext()
+        restoreBackup(context, v1, restorePrefs = true, restoreThemes = false, restorePersonal = false)
+        assertTrue(context.prefs().getBoolean("modu_module_ai_assistant", false))
+        assertNotNull(validateBackup(v1.copy(version = 9)))
+    }
 }

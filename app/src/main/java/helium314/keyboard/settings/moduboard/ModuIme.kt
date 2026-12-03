@@ -186,21 +186,33 @@ fun showImePicker(context: Context) {
     runCatching { imm?.showInputMethodPicker() }
 }
 
-/** Quantidade de dicionários embutidos + instalados, usada nos subtítulos dinâmicos. */
-fun installedDictionaryCount(context: Context): Int {
-    val embedded = runCatching {
-        context.assets.list("dicts")?.count { it.endsWith(".dict", true) } ?: 0
-    }.getOrDefault(0)
-    val downloaded = runCatching {
-        java.io.File(context.filesDir, "dicts").listFiles()?.count { it.name.endsWith(".dict", true) } ?: 0
-    }.getOrDefault(0)
-    return embedded + downloaded
-}
+/** Quantidade de dicionários instalados em files/dicts/<locale>/, usada nos subtítulos dinâmicos. */
+fun installedDictionaryCount(context: Context): Int = runCatching {
+    helium314.keyboard.latin.utils.DictionaryInfoUtils.getCacheDirectories(context)
+        .sumOf { dir -> dir.listFiles()?.count { it.isFile && it.name.endsWith(".dict", true) } ?: 0 }
+}.getOrDefault(0)
+
+/** Palavras reais do dicionário pessoal (provedor UserDictionary do Android). */
+fun personalWordCount(context: Context): Int = runCatching {
+    val cursor = context.contentResolver.query(
+        android.provider.UserDictionary.Words.CONTENT_URI,
+        arrayOf(android.provider.UserDictionary.Words._ID),
+        null, null, null,
+    )
+    val count = cursor?.use { it.count } ?: 0
+    count
+}.getOrDefault(0)
 
 @Composable
 fun rememberDictionaryCount(): Int {
     val context = LocalContext.current
     return androidx.compose.runtime.remember(context) { installedDictionaryCount(context) }
+}
+
+@Composable
+fun rememberPersonalWordCount(): Int {
+    val context = LocalContext.current
+    return androidx.compose.runtime.remember(context) { personalWordCount(context) }
 }
 
 /** Idioma persistido no onboarding (aplicado ao teclado quando o subtipo já existe). */

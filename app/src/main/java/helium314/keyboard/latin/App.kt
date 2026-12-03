@@ -25,10 +25,13 @@ class App : Application() {
         Settings.init(this)
         SubtypeSettings.init(this)
 
+        // Precisa acontecer antes do serviço de IME subir: o motor lê files/dicts/ na criação,
+        // e uma extração em background podia perder a corrida na primeira abertura.
+        helium314.keyboard.latin.utils.DictionaryInfoUtils.provisionBundledDictionaries(this)
+
         val scope = CoroutineScope(Dispatchers.Default)
         scope.launch { // do some uncritical work in background for faster startup
             SupportedEmojis.load(this@App)
-            helium314.keyboard.latin.utils.DictionaryInfoUtils.provisionBundledDictionaries(this@App)
             LayoutUtilsCustom.removeMissingLayouts(this@App)
             val packageInfo = packageManager.getPackageInfo(packageName, 0)
             @Suppress("DEPRECATION")

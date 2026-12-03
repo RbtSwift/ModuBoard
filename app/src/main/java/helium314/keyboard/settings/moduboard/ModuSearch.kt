@@ -291,14 +291,15 @@ private fun categoryAdvancedItems(category: ModuCategory): List<ModuSearchItem> 
         advanced("dict_personalized", "Usar dicionários personalizados", "Aprender palavras do seu uso", category, listOf("dicionario personalizado", "aprender", "palavras")),
         advanced("dict_auto_add", "Adicionar palavras automaticamente", "Salva palavras novas no dicionário pessoal", category, listOf("adicionar", "automatico", "palavra", "aprender")),
         advanced("dict_weight", "Peso das palavras pessoais", "Ajuste fino no dicionário pessoal do idioma", category, listOf("peso", "prioridade", "weight", "dicionario")),
-        advanced("dict_heliboard_backup", "Backup do HeliBoard (.dict)", "Gerenciador de dicionários e compatibilidade", category, listOf("heliboard", "compatibilidade", "dict", "dicionarios", "importar")),
+        advanced("dict_clear", "Limpar palavras aprendidas", "Remove as palavras do dicionário pessoal", category, listOf("limpar", "palavras", "aprendidas", "remover", "dicionario")),
+        advanced("dict_zip", "Backup .zip do HeliBoard", "Compatibilidade: preferências, dicionários, layouts e fontes", category, listOf("heliboard", "compatibilidade", "zip", "dict", "dicionarios", "importar", "exportar")),
     )
     ModuCategory.SYSTEM_ABOUT -> listOf(
         advanced("system_debug", "Modo depuração", "Mostra detalhes internos do teclado", category, listOf("depuracao", "debug", "log", "detalhes")),
         advanced("system_multitouch", "Multitoque não distinto", "Força multitoque em aparelhos antigos", category, listOf("multitoque", "multitouch", "toque", "forcar")),
         advanced("system_sliding_preview", "Prévia de deslize", "Mostra a prévia da trilha ao deslizar", category, listOf("deslize", "previa", "sliding", "trilha")),
         advanced("system_suggestions_info", "Informações das sugestões", "Mostra detalhes internos das sugestões", category, listOf("sugestoes", "informacoes", "debug", "detalhes")),
-        advanced("system_onboarding", "Assistente de configuração", "Reabrir boas-vindas e ativação em 3 passos", category, listOf("assistente", "onboarding", "boas-vindas", "ativacao", "configuracao inicial")),
+        advanced("system_onboarding", "Abrir Onboarding novamente", "Reabrir boas-vindas e ativação em 3 passos", category, listOf("assistente", "onboarding", "boas-vindas", "ativacao", "configuracao inicial")),
         advanced("system_dynamic_dicts", "Exportar dicionários dinâmicos", "Depuração avançada de dicionários", category, listOf("dicionarios dinamicos", "exportar", "depuracao")),
     )
 }

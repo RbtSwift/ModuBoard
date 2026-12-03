@@ -355,6 +355,8 @@ data class ModuPersonalWord(
     val shortcut: String? = null,
     val locale: String? = null,
     val frequency: Int = 250,
+    /** id do provedor UserDictionary; -1 em backups antigos (não é restaurado). */
+    val id: Long = -1,
 )
 
 @Serializable
@@ -374,6 +376,8 @@ private val skippedBackupKeys = setOf(
     Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID,
     ModuPrefs.LAST_BACKUP,
     ModuPrefs.AI_KEY,
+    // Temas salvos viajam no campo `themes` para respeitar o checkbox "Temas salvos".
+    helium314.keyboard.settings.moduboard.PREF_MODU_THEMES,
 )
 
 fun buildBackup(prefs: android.content.SharedPreferences): ModuBackupFile =
@@ -403,6 +407,7 @@ fun readPersonalDictionaryWords(context: android.content.Context): List<ModuPers
     val cursor = context.contentResolver.query(
         android.provider.UserDictionary.Words.CONTENT_URI,
         arrayOf(
+            android.provider.UserDictionary.Words._ID,
             android.provider.UserDictionary.Words.WORD,
             android.provider.UserDictionary.Words.SHORTCUT,
             android.provider.UserDictionary.Words.LOCALE,
@@ -411,6 +416,7 @@ fun readPersonalDictionaryWords(context: android.content.Context): List<ModuPers
         null, null, null,
     )
     cursor?.use {
+        val idIdx = it.getColumnIndex(android.provider.UserDictionary.Words._ID)
         val wordIdx = it.getColumnIndex(android.provider.UserDictionary.Words.WORD)
         val shortcutIdx = it.getColumnIndex(android.provider.UserDictionary.Words.SHORTCUT)
         val localeIdx = it.getColumnIndex(android.provider.UserDictionary.Words.LOCALE)
@@ -423,6 +429,7 @@ fun readPersonalDictionaryWords(context: android.content.Context): List<ModuPers
                 shortcut = if (shortcutIdx >= 0) it.getString(shortcutIdx) else null,
                 locale = if (localeIdx >= 0) it.getString(localeIdx) else null,
                 frequency = if (freqIdx >= 0) it.getInt(freqIdx) else 250,
+                id = if (idIdx >= 0) it.getLong(idIdx) else -1L,
             )
         }
     }
@@ -488,7 +495,8 @@ fun ModuBackupExportDialog(onDismiss: () -> Unit, onExported: (String) -> Unit) 
     val backup = remember { buildBackup(context, prefs) }
     var error by remember { mutableStateOf<String?>(null) }
     val stamp = remember { SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).format(Date()) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    // octet-stream evita o SAF anexar ".json" ao nome e mantém a extensão .modubackup.
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val ok = withContext(Dispatchers.IO) { writeTextToUri(context, uri, moduJson.encodeToString(backup)) }

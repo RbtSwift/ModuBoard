@@ -132,6 +132,47 @@ class ModuSearchIndexTest {
     }
 
     @Test
+    fun dictionaryAndSystemTermsResolve() {
+        val personal = first("dicionário pessoal")
+        assertEquals(ModuCategory.DICTIONARIES_BACKUP, personal.category)
+
+        val dict = first("dict")
+        assertEquals(ModuCategory.DICTIONARIES_BACKUP, dict.category)
+
+        val backup = first("backup")
+        assertEquals(ModuCategory.DICTIONARIES_BACKUP, backup.category)
+
+        val restore = first("restaurar")
+        assertEquals(ModuCategory.DICTIONARIES_BACKUP, restore.category)
+
+        val weight = first("peso das palavras")
+        assertTrue(weight.isAdvanced)
+        assertEquals(ModuCategory.DICTIONARIES_BACKUP, weight.category)
+
+        val zip = first("zip do heliboard")
+        assertTrue(zip.isAdvanced)
+        assertEquals(ModuCategory.DICTIONARIES_BACKUP, zip.category)
+
+        val license = first("licença")
+        assertEquals(ModuCategory.SYSTEM_ABOUT, license.category)
+
+        val log = first("log")
+        assertEquals(ModuCategory.SYSTEM_ABOUT, log.category)
+
+        assertTrue(
+            "depuração deve ter item avançado de Sistema",
+            searchModuItems(index, "depuração").any { it.isAdvanced && it.category == ModuCategory.SYSTEM_ABOUT },
+        )
+
+        val onboarding = first("onboarding")
+        assertEquals(ModuCategory.SYSTEM_ABOUT, onboarding.category)
+
+        val dynamic = first("dicionários dinâmicos")
+        assertTrue(dynamic.isAdvanced)
+        assertEquals(ModuCategory.SYSTEM_ABOUT, dynamic.category)
+    }
+
+    @Test
     fun chipsCoverAdvancedAndModuleTerms() {
         assertTrue(moduSearchChips.contains("versões máximas"))
         assertTrue(moduSearchChips.contains("gemini"))

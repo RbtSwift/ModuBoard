@@ -54,6 +54,8 @@ object DictionaryFactory {
             // file name is <type>_<language tag>.dict
             ?.groupBy { it.substringBefore("_") }
             ?.forEach { (dictType, dicts) ->
+                // remoção explícita do usuário não é desfeita pela extração automática
+                if (DictionaryInfoUtils.isBundledDictionaryRemoved(context, locale, dictType)) return@forEach
                 if (cachedDicts.any { it.name == "$dictType.dict" })
                     return@forEach // dictionary is already extracted (can't be old because of cleanup on upgrade)
                 val bestMatch = LocaleUtils.getBestMatch(locale, dicts) {

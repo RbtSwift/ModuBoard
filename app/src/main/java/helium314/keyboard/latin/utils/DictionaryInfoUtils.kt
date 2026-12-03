@@ -111,7 +111,10 @@ object DictionaryInfoUtils {
 
     @JvmStatic
     fun getCachedDictForLocaleAndType(locale: Locale, type: String, context: Context): File? =
-        getCachedDictsForLocale(locale, context).firstOrNull { it.name.substringBefore("_") == type }
+        getCachedDictsForLocale(locale, context).firstOrNull {
+            // arquivos extraídos dos assets usam `<tipo>.dict`; os baixados usam `<tipo>_<locale>.dict`
+            it.name == "$type.dict" || it.name.substringBefore("_") == type
+        }
 
     fun getCachedDictsForLocale(locale: Locale, context: Context) =
         getCacheDirectoryForLocale(locale, context)?.let { File(it).listFiles() }.orEmpty()
@@ -162,20 +165,55 @@ object DictionaryInfoUtils {
      * de `files/dicts/<locale>/`, sem sobrescrever arquivos já existentes nem reinstalar
      * após exclusão manual pelo usuário (controlado por flag de versão).
      */
+    /** Tipos de dicionário que o usuário removeu, por locale ("pt-BR/main"). */
+    const val PREF_REMOVED_DICTS = "modu_removed_dicts"
+
+    @JvmStatic
+    fun isBundledDictionaryRemoved(context: Context, locale: Locale, type: String): Boolean =
+        context.prefs().getStringSet(PREF_REMOVED_DICTS, emptySet())?.contains("${locale.toLanguageTag()}/$type") == true
+
+    @JvmStatic
+    fun markBundledDictionaryRemoved(context: Context, locale: Locale, type: String) {
+        val prefs = context.prefs()
+        val current = prefs.getStringSet(PREF_REMOVED_DICTS, emptySet()).orEmpty().toMutableSet()
+        current.add("${locale.toLanguageTag()}/$type")
+        prefs.edit().putStringSet(PREF_REMOVED_DICTS, current).apply()
+    }
+
+    @JvmStatic
+    fun clearBundledDictionaryRemoval(context: Context, locale: Locale, type: String) {
+        val prefs = context.prefs()
+        val current = prefs.getStringSet(PREF_REMOVED_DICTS, emptySet()).orEmpty().toMutableSet()
+        if (current.remove("${locale.toLanguageTag()}/$type")) {
+            prefs.edit().putStringSet(PREF_REMOVED_DICTS, current).apply()
+        }
+    }
+
     @JvmStatic
     fun provisionBundledDictionaries(context: Context) {
         val prefs = context.prefs()
         val provisionedVersion = prefs.getInt("modu_bundled_dicts_version", 0)
         if (provisionedVersion >= BuildConfig.VERSION_CODE) return
-        runCatching {
-            getAssetsDictionaryList(context)?.forEach { fileName ->
-                val locale = runCatching { extractLocaleFromAssetsDictionaryFile(fileName) }.getOrNull() ?: return@forEach
+        // Dicionários principais só fazem sentido para idiomas ativos (o motor extrai sob demanda
+        // para os demais). Já os de emoji são pequenos e precisam existir antes da busca no painel.
+        val activeTags = buildSet {
+            add(Locale.getDefault().toLanguageTag())
+            add(context.prefs().getString("modu_onboarding_language", "pt-BR") ?: "pt-BR")
+            runCatching { SubtypeSettings.getEnabledSubtypes().forEach { add(it.locale().toLanguageTag()) } }
+        }
+        getAssetsDictionaryList(context)?.forEach { fileName ->
+            runCatching {
+                val locale = extractLocaleFromAssetsDictionaryFile(fileName)
+                val type = fileName.substringBefore("_")
+                // remoção manual pelo usuário é respeitada, mesmo em atualização
+                if (isBundledDictionaryRemoved(context, locale, type)) return@forEach
+                if (type != "emoji" && locale.toLanguageTag() !in activeTags) return@forEach
                 val cacheDir = getCacheDirectoryForLocale(locale, context) ?: return@forEach
-                val target = File(cacheDir, "${fileName.substringBefore("_")}.dict")
+                val target = File(cacheDir, "$type.dict")
                 if (!target.exists()) {
                     extractAssetsDictionary(fileName, locale, context)
                 }
-            }
+            }.onFailure { Log.w(TAG, "falha ao provisionar $fileName", it) }
         }
         prefs.edit().putInt("modu_bundled_dicts_version", BuildConfig.VERSION_CODE).apply()
     }

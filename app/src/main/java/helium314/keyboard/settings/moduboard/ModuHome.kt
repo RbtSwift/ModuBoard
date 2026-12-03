@@ -83,6 +83,7 @@ fun categorySubtitle(
     context: Context,
     status: ModuImeStatus,
     dictionaryCount: Int,
+    personalWords: Int = 0,
 ): String {
     val prefs = context.prefs()
     return when (category) {
@@ -116,7 +117,8 @@ fun categorySubtitle(
             )
             ModuToolbarCatalog.homeSubtitle(readString(prefs, Settings.PREF_TOOLBAR_MODE, Defaults.PREF_TOOLBAR_MODE), pinned)
         }
-        ModuCategory.DICTIONARIES_BACKUP -> "${dictionaryCount} dicionários · backup"
+        ModuCategory.DICTIONARIES_BACKUP ->
+            "$dictionaryCount dicionários · $personalWords ${if (personalWords == 1) "palavra" else "palavras"}"
         ModuCategory.SYSTEM_ABOUT -> "v${BuildConfig.VERSION_NAME} · Open-source"
     }
 }
@@ -139,6 +141,7 @@ fun ModuHomeScreen(
     val p = moduPalette()
     val system = rememberImeStatus()
     val dictionaryCount = rememberDictionaryCount()
+    val personalWords = rememberPersonalWordCount()
     val appearance by ModuAppearance.mode.collectAsState()
 
     val aiEnabled = ModuPrefs.module(prefs, ModuModuleKey.AI_ASSISTANT)
@@ -302,7 +305,7 @@ fun ModuHomeScreen(
                     row.forEach { category ->
                         CategoryTile(
                             category = category,
-                            subtitle = categorySubtitle(category, context, system, dictionaryCount),
+                            subtitle = categorySubtitle(category, context, system, dictionaryCount, personalWords),
                             modifier = Modifier.weight(1f),
                             onClick = { onOpenCategory(category) },
                         )
