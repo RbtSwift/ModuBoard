@@ -473,11 +473,23 @@ fun ModuToolbarKeysDialog(
     }
     val visible = ModuToolbarCatalog.visibleKeys(aiEnabled)
     val visibleNames = visible.map { it.name }.toSet()
+    // A lista gravada contém teclas ocultas (ex.: IA com o módulo desligado). Reordenar pelo
+    // índice bruto fazia o ↑/↓ trocar com itens invisíveis e parecer que nada acontecia.
+    val visibleItems = items.filter { it.name in visibleNames }
 
     fun persist(next: List<ModuToolbarKeyState>) {
         items = next
         prefs.edit { putString(prefKey, serializeToolbarKeys(next)) }
         applyPrefChange(context, prefKey)
+    }
+
+    fun moveVisible(visibleIndex: Int, delta: Int) {
+        val target = visibleIndex + delta
+        if (visibleIndex !in visibleItems.indices || target !in visibleItems.indices) return
+        val from = items.indexOfFirst { it.name == visibleItems[visibleIndex].name }
+        val to = items.indexOfFirst { it.name == visibleItems[target].name }
+        if (from < 0 || to < 0) return
+        persist(items.toMutableList().also { list -> list[from] = items[to]; list[to] = items[from] })
     }
 
     ModuDialog(title, subtitle, onDismiss) {
@@ -509,10 +521,9 @@ fun ModuToolbarKeysDialog(
                 .heightIn(max = 430.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            items.forEachIndexed { index, state ->
-                if (state.name !in visibleNames) return@forEachIndexed
+            visibleItems.forEachIndexed { position, state ->
                 val info = ModuToolbarCatalog.info(state.name) ?: return@forEachIndexed
-                val position = index
+                val index = items.indexOfFirst { it.name == state.name }
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -534,17 +545,19 @@ fun ModuToolbarKeysDialog(
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         ReorderButton("↑", enabled = position > 0) {
-                            persist(moveToolbarKey(items, position, -1))
+                            moveVisible(position, -1)
                         }
-                        ReorderButton("↓", enabled = position < items.lastIndex) {
-                            persist(moveToolbarKey(items, position, 1))
+                        ReorderButton("↓", enabled = position < visibleItems.lastIndex) {
+                            moveVisible(position, 1)
                         }
                     }
                     ModuSwitch(state.enabled) {
-                        persist(items.toMutableList().also { it[index] = state.copy(enabled = !state.enabled) })
+                        if (index >= 0) {
+                            persist(items.toMutableList().also { it[index] = state.copy(enabled = !state.enabled) })
+                        }
                     }
                 }
-                if (index != items.lastIndex) ModuDivider()
+                if (position != visibleItems.lastIndex) ModuDivider()
             }
         }
         ModuDialogActions("Fechar", null, onDismiss, dismissLabel = "Fechar")

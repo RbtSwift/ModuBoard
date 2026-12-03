@@ -181,7 +181,14 @@ private fun buildAllColors(theme: ModuThemeFile, colors: Map<ColorType, Int>): E
         val translucent = type == ColorType.KEY_BACKGROUND ||
             type == ColorType.FUNCTIONAL_KEY_BACKGROUND ||
             type == ColorType.SPACE_BAR_BACKGROUND
-        map[type] = if (translucent) moduApplyAlpha(value, keyAlpha) else value
+        map[type] = when {
+            // Sem bordas o motor usa AllColors (PREF_USER_MORE_COLORS=2), que não aplica o estado
+            // transparente do modo borderless. Deixar as teclas transparentes aqui é o que faz as
+            // letras flutuarem limpas sobre a foto/sólido, como no preview do Estúdio.
+            !theme.keyBorders && (type == ColorType.KEY_BACKGROUND || type == ColorType.FUNCTIONAL_KEY_BACKGROUND) -> 0
+            translucent -> moduApplyAlpha(value, keyAlpha)
+            else -> value
+        }
     }
     return map
 }
@@ -230,12 +237,20 @@ private fun writeBitmap(bitmap: Bitmap, file: File): Boolean = runCatching {
     true
 }.getOrDefault(false)
 
+/** Remove a foto de fundo dos quatro arquivos do motor (dia/noite, retrato/paisagem). */
+fun moduClearThemeBackground(context: Context) {
+    Settings.getCustomBackgroundFile(context, false, false).delete()
+    Settings.getCustomBackgroundFile(context, true, false).delete()
+    Settings.getCustomBackgroundFile(context, false, true).delete()
+    Settings.getCustomBackgroundFile(context, true, true).delete()
+    runCatching { Settings.clearCachedBackgroundImages() }
+}
+
 private fun applyThemeBackground(context: Context, theme: ModuThemeFile) {
     val dayPortrait = Settings.getCustomBackgroundFile(context, false, false)
     val nightPortrait = Settings.getCustomBackgroundFile(context, true, false)
     if (!theme.hasBackgroundImage) {
-        dayPortrait.delete()
-        nightPortrait.delete()
+        moduClearThemeBackground(context)
         return
     }
     val source = moduThemeSourceFile(context, theme.id)
@@ -452,11 +467,14 @@ fun applyGalleryPreset(context: Context, preset: ModuGalleryPreset, keyBorders: 
             putBoolean(Settings.PREF_THEME_KEY_BORDERS, keyBorders)
             putString(ModuPrefs.THEME_NAME, preset.name)
         }
-        runCatching { Settings.clearCachedBackgroundImages() }
+        // Presets com motor próprio não passam por applyModuTheme: sem isto a foto do tema
+        // anterior continuava atrás do teclado e do painel de emojis.
+        moduClearThemeBackground(context)
         runCatching { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
         return engine
     }
-    val engineName = KeyboardTheme.getUnusedThemeName(preset.name, prefs)
+    // Nome determinístico: reaplicar o mesmo preset não cria "AMOLED Preto Puro1/2/3…".
+    val engineName = "modu_preset_${preset.id}"
     val theme = ModuThemeFile(
         name = preset.name,
         colors = moduThemeColors(preset.colors),

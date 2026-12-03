@@ -833,6 +833,25 @@ private fun AppearanceCategory(
     val activeSelection = selection ?: remember(store, currentKey) { resolveThemeSelection(store, prefs) }
     var borders by remember { mutableStateOf(prefs.getBoolean(Settings.PREF_THEME_KEY_BORDERS, Defaults.PREF_THEME_KEY_BORDERS)) }
     var showIcons by remember { mutableStateOf(false) }
+    // Ligar/desligar bordas muda o alpha das teclas; só gravar o switch deixava o teclado real
+    // com a translucidez antiga até reaplicar o tema.
+    fun setKeyBorders(enabled: Boolean) {
+        borders = enabled
+        prefs.edit { putBoolean(Settings.PREF_THEME_KEY_BORDERS, enabled) }
+        val key = readString(prefs, Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
+        val themeStore = readThemeStore(prefs)
+        val display = prefs.getString(ModuPrefs.THEME_NAME, null)
+        val saved = themeStore.themes.firstOrNull { it.engineName == key }
+            ?: display?.let { name -> themeStore.themes.firstOrNull { it.name == name } }
+        val preset = moduPresetByEngineId(key)
+            ?: display?.let { name -> moduGalleryPresets.firstOrNull { it.enginePreset == null && it.name == name } }
+        when {
+            saved != null -> applyThemeSelection(context, ModuThemeSelection.Saved(saved), enabled)
+            preset != null -> applyThemeSelection(context, ModuThemeSelection.Preset(preset), enabled)
+            else -> applyPrefChange(context, Settings.PREF_THEME_KEY_BORDERS)
+        }
+        refresh++
+    }
     var showSpaceText by remember { mutableStateOf(false) }
     var spaceText by remember { mutableStateOf(readString(prefs, Settings.PREF_SPACE_BAR_TEXT, Defaults.PREF_SPACE_BAR_TEXT)) }
 
@@ -867,6 +886,7 @@ private fun AppearanceCategory(
             runCatching { target.delete() }
             onNotify("Fonte inválida — use um .ttf ou .otf")
         } else {
+            helium314.keyboard.keyboard.KeyboardTypeface.clearCache()
             applyPrefChange(context, ModuPrefs.THEME_NAME)
             onNotify("Fonte personalizada aplicada")
         }
@@ -910,11 +930,7 @@ private fun AppearanceCategory(
                         store = store,
                         selection = activeSelection,
                         borders = borders,
-                        onBordersChange = {
-                            borders = it
-                            prefs.edit { putBoolean(Settings.PREF_THEME_KEY_BORDERS, it) }
-                            applyPrefChange(context, Settings.PREF_THEME_KEY_BORDERS)
-                        },
+                        onBordersChange = { setKeyBorders(it) },
                         onSelect = { selection = it },
                         onCreate = onOpenThemeStudio,
                         onEdit = { theme -> onEditTheme(theme.id) },
@@ -954,12 +970,7 @@ private fun AppearanceCategory(
                     "Bordas das teclas",
                     "Delimita as teclas no teclado real",
                     borders,
-                ) { enabled ->
-                    borders = enabled
-                    prefs.edit { putBoolean(Settings.PREF_THEME_KEY_BORDERS, enabled) }
-                    applyPrefChange(context, Settings.PREF_THEME_KEY_BORDERS)
-                    refresh++
-                }
+                ) { enabled -> setKeyBorders(enabled) }
                 PrefSelect(
                     Settings.PREF_ICON_STYLE,
                     "Estilo dos ícones",
@@ -1038,6 +1049,7 @@ private fun AppearanceCategory(
                             "Voltar para a fonte padrão do teclado",
                             onClick = {
                                 runCatching { Settings.getCustomFontFile(context).delete() }
+                                helium314.keyboard.keyboard.KeyboardTypeface.clearCache()
                                 applyPrefChange(context, ModuPrefs.THEME_NAME)
                                 onNotify("Fonte personalizada removida")
                                 refresh++

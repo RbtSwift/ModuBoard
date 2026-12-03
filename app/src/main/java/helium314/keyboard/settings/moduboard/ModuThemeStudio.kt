@@ -107,7 +107,32 @@ fun resolveThemeSelection(store: ModuThemeStore, prefs: SharedPreferences): Modu
     val key = prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
     moduPresetByEngineId(key)?.let { return ModuThemeSelection.Preset(it) }
     store.themes.firstOrNull { it.engineName == key }?.let { return ModuThemeSelection.Saved(it) }
+    // Presets sem preset do motor (AMOLED, Adwaita Escuro, Rosa, Oceano) recebem um nome interno
+    // gerado. Sem este segundo passo o carrossel voltava a marcar "Padrão" após aplicá-los.
+    val displayName = prefs.getString(ModuPrefs.THEME_NAME, null)
+    if (!displayName.isNullOrBlank()) {
+        store.themes.firstOrNull { it.name == displayName }?.let { return ModuThemeSelection.Saved(it) }
+        moduGalleryPresets.firstOrNull { it.enginePreset == null && it.name == displayName }
+            ?.let { return ModuThemeSelection.Preset(it) }
+    }
     return ModuThemeSelection.Preset(moduGalleryPresets.first())
+}
+
+/**
+ * Cores de partida do Estúdio. Presets e temas salvos usam as cores originais; só temas legados do
+ * motor caem nas cores efetivas (que podem ter alpha já gravado para o modo sem bordas).
+ */
+fun studioBaseColors(context: Context, prefs: SharedPreferences): Map<ColorType, Int> {
+    val key = prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS)
+    moduPresetByEngineId(key)?.let { return it.colors }
+    val store = readThemeStore(prefs)
+    store.themes.firstOrNull { it.engineName == key }?.let { return it.colorMap() }
+    val name = prefs.getString(ModuPrefs.THEME_NAME, null)
+    if (!name.isNullOrBlank()) {
+        store.themes.firstOrNull { it.name == name }?.let { return it.colorMap() }
+        moduGalleryPresets.firstOrNull { it.enginePreset == null && it.name == name }?.let { return it.colors }
+    }
+    return moduReadEffectiveColors(context)
 }
 
 fun applyThemeSelection(context: Context, selection: ModuThemeSelection, borders: Boolean) {
@@ -466,7 +491,7 @@ fun ModuThemeStudioOverlay(
     var name by remember { mutableStateOf(editing?.name ?: "Meu tema") }
     val colors = remember {
         mutableStateMapOf<ColorType, Int>().apply {
-            if (editing != null) putAll(editing.colorMap()) else putAll(moduReadEffectiveColors(context))
+            if (editing != null) putAll(editing.colorMap()) else putAll(studioBaseColors(context, prefs))
             if (isEmpty()) putAll(moduGalleryPresets.first().colors)
         }
     }
@@ -499,7 +524,8 @@ fun ModuThemeStudioOverlay(
             }
         }
     }
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    // octet-stream evita o SAF anexar ".json" ao nome .modutheme
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val payload = moduJson.encodeToString(buildEditorTheme(themeId, name, colors, borders, keyOpacity, backgroundDim, hasImage, editing))
         scope.launch {
