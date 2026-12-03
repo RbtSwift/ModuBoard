@@ -368,6 +368,30 @@ fun moduSearchIndex(): List<ModuSearchItem> = buildList {
             )
         )
     }
+
+    // Fase 6: itens essenciais dos 4 módulos de produtividade
+    val moduleEssentials = listOf(
+        essential("mod_clipboard_retention", "Tempo de retenção do histórico", "Guardar por tempo limitado ou sem limite", ModuCategory.DICTIONARIES_BACKUP, listOf("area de transferencia", "clipboard", "retencao", "historico", "colar")),
+        essential("mod_clipboard_pinned", "Itens fixados no topo", "Manter itens fixados no topo do histórico", ModuCategory.DICTIONARIES_BACKUP, listOf("area de transferencia", "clipboard", "fixados", "pinned")),
+        essential("mod_cursor_horizontal", "Deslize horizontal na barra de espaço", "Mover cursor, touchpad, trocar idioma e mais", ModuCategory.KEYBOARD_LAYOUT, listOf("cursor", "touchpad", "deslize na barra", "barra de espaco", "horizontal")),
+        essential("mod_cursor_vertical", "Deslize vertical na barra de espaço", "Modo touchpad, ocultar teclado e mais", ModuCategory.KEYBOARD_LAYOUT, listOf("cursor", "touchpad", "deslize na barra", "vertical")),
+        essential("mod_cursor_delete", "Deslizar na tecla apagar", "Apagar letras ou palavras inteiras", ModuCategory.KEYBOARD_LAYOUT, listOf("cursor", "apagar", "delete")),
+        essential("mod_expander_shortcuts", "Atalhos (Atalho → Frase)", "Criar, editar e excluir atalhos de expansão", ModuCategory.TYPING_CORRECTION, listOf("expansor", "atalho", "shortcut", "timestamp", "frase")),
+        essential("mod_expander_timestamp", "Formato da tecla de data/hora", "Prévia ao vivo da data e hora", ModuCategory.TYPING_CORRECTION, listOf("expansor", "timestamp", "data", "hora", "formato")),
+        essential("mod_multilingual_secondary", "Idiomas secundários simultâneos", "Digitar em múltiplos idiomas ao mesmo tempo", ModuCategory.LANGUAGES, listOf("multilingue", "idiomas secundarios", "simultaneo", "trocar idioma")),
+        essential("mod_multilingual_switch_key", "Tecla de troca de idioma", "Alternar idioma ou outros teclados", ModuCategory.LANGUAGES, listOf("multilingue", "trocar idioma", "language switch", "tecla")),
+    )
+    // Make these open the module screen instead of category; remap target
+    moduleEssentials.forEach { item ->
+        val moduleTarget = when {
+            item.id.contains("clipboard") -> ModuSearchTarget.Module(ModuModuleKey.CLIPBOARD)
+            item.id.contains("cursor") -> ModuSearchTarget.Module(ModuModuleKey.CURSOR_TOUCHPAD)
+            item.id.contains("expander") || item.id.contains("expansor") -> ModuSearchTarget.Module(ModuModuleKey.TEXT_EXPANDER)
+            item.id.contains("multilingual") || item.id.contains("multiling") -> ModuSearchTarget.Module(ModuModuleKey.MULTILINGUAL)
+            else -> item.target
+        }
+        add(item.copy(target = moduleTarget, breadcrumb = "Módulos › ${moduModule(moduleTarget.let { (it as? ModuSearchTarget.Module)?.module ?: ModuModuleKey.CLIPBOARD }).title}"))
+    }
 }
 
 fun categoryKeywords(category: ModuCategory): List<String> = when (category) {

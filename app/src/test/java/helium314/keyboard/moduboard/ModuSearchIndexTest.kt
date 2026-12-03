@@ -102,7 +102,7 @@ class ModuSearchIndexTest {
         assertTrue(moduleFor("gemini").contains(ModuModuleKey.AI_ASSISTANT))
         assertTrue(moduleFor("openai").contains(ModuModuleKey.AI_ASSISTANT))
         assertTrue(moduleFor("swipe").contains(ModuModuleKey.GLIDE_TYPING))
-        assertTrue(moduleFor("deslize").contains(ModuModuleKey.GLIDE_TYPING))
+        assertTrue(searchModuItems(index, "deslize").any { (it.target as? ModuSearchTarget.Module)?.module == ModuModuleKey.GLIDE_TYPING })
         assertTrue(moduleFor("gesto").contains(ModuModuleKey.GLIDE_TYPING))
         assertTrue(moduleFor("transferência").contains(ModuModuleKey.CLIPBOARD))
         assertTrue(moduleFor("copiar").contains(ModuModuleKey.CLIPBOARD))

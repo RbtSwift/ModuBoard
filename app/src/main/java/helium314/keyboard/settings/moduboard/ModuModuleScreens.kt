@@ -502,6 +502,7 @@ private fun CursorModule() {
 
 @Composable
 private fun ExpanderModule(navigate: (String) -> Unit) {
+    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ModuleCard {
             PrefToggle(Settings.PREF_AUTOCORRECT_SHORTCUTS, "Correção automática de atalhos", Defaults.PREF_AUTOCORRECT_SHORTCUTS, "Expande atalhos ao digitar")
@@ -509,7 +510,22 @@ private fun ExpanderModule(navigate: (String) -> Unit) {
             ModuActionRow("Dicionário pessoal", "Palavras e frases por idioma", onClick = { navigate(SettingsDestination.PersonalDictionaries) }, divider = false)
         }
         ModuleCard {
-            ModuActionRow("Tecla de data e hora", "Insere data/hora com o formato do seu idioma", onClick = { navigate(SettingsDestination.Advanced) }, divider = false)
+            var format by remember { mutableStateOf(readString(context.prefs(), Settings.PREF_TIMESTAMP_FORMAT, Defaults.PREF_TIMESTAMP_FORMAT)) }
+            var preview by remember(format) { mutableStateOf(runCatching { helium314.keyboard.latin.utils.getTimestampFormatter(context) }.getOrNull()?.format(java.util.Calendar.getInstance().time) ?: "") }
+            ModuTextFieldRow(
+                "Formato da tecla de data/hora",
+                format,
+                { new ->
+                    format = new
+                    if (helium314.keyboard.latin.utils.checkTimestampFormat(new)) {
+                        context.prefs().edit { putString(Settings.PREF_TIMESTAMP_FORMAT, new) }
+                        applyPrefChange(context, Settings.PREF_TIMESTAMP_FORMAT)
+                        preview = runCatching { helium314.keyboard.latin.utils.getTimestampFormatter(context) }.getOrNull()?.format(java.util.Calendar.getInstance().time) ?: preview
+                    }
+                },
+                placeholder = Defaults.PREF_TIMESTAMP_FORMAT,
+                subtitle = "Prévia: $preview",
+            )
         }
     }
 }

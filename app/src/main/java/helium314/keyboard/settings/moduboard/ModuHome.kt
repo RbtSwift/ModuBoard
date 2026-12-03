@@ -391,6 +391,7 @@ fun ModuModulesScreen(
     val prefs = context.prefs()
     val p = moduPalette()
     var refresh by remember { mutableIntStateOf(stateVersion) }
+    var showResetDialog by remember { mutableStateOf(false) }
     val activeCount = remember(refresh) { ModuModules.count { ModuPrefs.module(prefs, it.key) } }
     val exclusive = remember { moduModule(ModuModuleKey.AI_ASSISTANT) }
     val natives = remember { ModuModules.filterNot { it.exclusive } }
@@ -416,11 +417,7 @@ fun ModuModulesScreen(
             Row(
                 Modifier
                     .clip(CircleShape)
-                    .clickable {
-                        ModuModules.forEach { ModuPrefs.setModule(prefs, it.key, false) }
-                        refresh++
-                        onNotify("Módulos padrão restaurados")
-                    }
+                    .clickable { showResetDialog = true }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -527,6 +524,24 @@ fun ModuModulesScreen(
                 }
             }
         }
+    }
+    if (showResetDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = { Text("Redefinir padrão") },
+            text = { Text("Restaurar todos os 10 módulos para o estado padrão de fábrica?") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    ModuModules.forEach { ModuPrefs.setModule(prefs, it.key, false) }
+                    refresh++
+                    showResetDialog = false
+                    onNotify("Módulos padrão restaurados")
+                }) { Text("Redefinir") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showResetDialog = false }) { Text("Cancelar") }
+            },
+        )
     }
 }
 
