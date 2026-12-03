@@ -116,8 +116,8 @@ fun categorySubtitle(
             )
             ModuToolbarCatalog.homeSubtitle(readString(prefs, Settings.PREF_TOOLBAR_MODE, Defaults.PREF_TOOLBAR_MODE), pinned)
         }
-        ModuCategory.DICTIONARIES_BACKUP -> "$dictionaryCount .dict · backup"
-        ModuCategory.SYSTEM_ABOUT -> "v${BuildConfig.VERSION_NAME} · GPL3"
+        ModuCategory.DICTIONARIES_BACKUP -> "${dictionaryCount} dicionários · backup"
+        ModuCategory.SYSTEM_ABOUT -> "v${BuildConfig.VERSION_NAME} · Open-source"
     }
 }
 

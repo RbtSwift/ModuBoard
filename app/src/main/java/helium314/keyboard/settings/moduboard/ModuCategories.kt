@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +22,21 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import helium314.keyboard.latin.utils.DictionaryInfoUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -1404,6 +1421,8 @@ private fun DictionariesCategory(navigate: (String) -> Unit, onNotify: (String) 
     val p = moduPalette()
     var showExport by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
+    var showPersonal by remember { mutableStateOf(false) }
+    var showDictManager by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ModuCard {
             Column(Modifier.padding(16.dp)) {
@@ -1419,7 +1438,7 @@ private fun DictionariesCategory(navigate: (String) -> Unit, onNotify: (String) 
                     ModuPillButton("Restaurar", { showImport = true }, variant = "secondary", icon = ModuGlyph.RESET)
                 }
                 Text(
-                    "Inclui todas as preferências, temas e módulos. Você verá uma prévia antes de aplicar.",
+                    "Inclui preferências, temas salvos e dicionário pessoal. Chaves secretas (API key da IA) não são incluídas por segurança.",
                     fontSize = 11.5.sp,
                     color = p.textSecondary,
                     modifier = Modifier.padding(top = 10.dp),
@@ -1427,13 +1446,16 @@ private fun DictionariesCategory(navigate: (String) -> Unit, onNotify: (String) 
             }
         }
         CategoryCard {
-            ModuActionRow("Dicionário pessoal", "Listar palavras por idioma, adicionar e excluir", onClick = { navigate(SettingsDestination.PersonalDictionaries) })
-            ModuActionRow("Gerenciador de dicionários .dict", "Disponíveis, adicionar, principal e adicionais", onClick = { navigate(SettingsDestination.Dictionaries) }, divider = false)
+            ModuActionRow("Dicionário pessoal", "Listar palavras por idioma, adicionar e excluir", onClick = { showPersonal = true })
+            ModuActionRow("Gerenciador de dicionários .dict", "Disponíveis, adicionar, principal e adicionais", onClick = { showDictManager = true }, divider = false)
         }
         ModuAdvancedAccordion(forceAdvanced) {
             PrefToggle(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, "Usar dicionários personalizados", Defaults.PREF_KEY_USE_PERSONALIZED_DICTS, "Aprender palavras do seu uso")
             PrefToggle(Settings.PREF_ADD_TO_PERSONAL_DICTIONARY, "Adicionar palavras automaticamente", Defaults.PREF_ADD_TO_PERSONAL_DICTIONARY)
-            ModuActionRow("Peso das palavras pessoais", "Ajuste fino no dicionário pessoal do idioma", onClick = { navigate(SettingsDestination.PersonalDictionaries) }, divider = false)
+            ModuActionRow("Limpar palavras aprendidas", "Remove as palavras aprendidas automaticamente", onClick = {
+                runCatching { context.contentResolver.delete(android.provider.UserDictionary.Words.CONTENT_URI, null, null) }
+                onNotify("Palavras aprendidas removidas")
+            }, divider = false)
         }
     }
     if (showExport) {
@@ -1448,6 +1470,12 @@ private fun DictionariesCategory(navigate: (String) -> Unit, onNotify: (String) 
     if (showImport) {
         ModuBackupImportDialog(onDismiss = { showImport = false }, onNotify = onNotify)
     }
+    if (showPersonal) {
+        ModuPersonalDictionaryDialog(onDismiss = { showPersonal = false }, onNotify = onNotify)
+    }
+    if (showDictManager) {
+        ModuDictionaryManagerDialog(onDismiss = { showDictManager = false }, onNotify = onNotify)
+    }
 }
 
 // 8 — Sistema & Sobre
@@ -1455,6 +1483,23 @@ private fun DictionariesCategory(navigate: (String) -> Unit, onNotify: (String) 
 private fun SystemCategory(navigate: (String) -> Unit, onOpenOnboarding: () -> Unit, onNotify: (String) -> Unit, forceAdvanced: Boolean) {
     val context = LocalContext.current
     val p = moduPalette()
+    var showLicense by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val logLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { os ->
+                    os.writer().use { writer ->
+                        val logcat = Runtime.getRuntime().exec("logcat -d -b all *:W").inputStream.use { it.reader().readText() }
+                        val internal = helium314.keyboard.latin.utils.Log.getLog().joinToString("\n")
+                        writer.write(logcat + "\n\n" + internal)
+                    }
+                }
+            }
+            withContext(Dispatchers.Main) { onNotify("Log salvo") }
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ModuCard {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1468,14 +1513,7 @@ private fun SystemCategory(navigate: (String) -> Unit, onOpenOnboarding: () -> U
             }
         }
         CategoryCard {
-            ModuActionRow("Licença", "GPLv3 · Apache 2.0 · CC-BY-SA 4.0", onClick = {
-                runCatching {
-                    context.startActivity(
-                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.gnu.org/licenses/gpl-3.0.html"))
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }
-            })
+            ModuActionRow("Licenças Open-Source", "GPL-3.0 · Apache-2.0 · CC-BY-SA-4.0", onClick = { showLicense = true })
             ModuActionRow("Créditos ao HeliBoard", "github.com/HeliBorg/HeliBoard", onClick = {
                 runCatching {
                     context.startActivity(
@@ -1493,8 +1531,8 @@ private fun SystemCategory(navigate: (String) -> Unit, onOpenOnboarding: () -> U
                 }
             })
             ModuActionRow("Salvar log", "Exportar o log do teclado para um arquivo", onClick = {
-                onNotify("O log é compartilhado do mesmo jeito que em Sistema & Sobre › Salvar log")
-                navigate(SettingsDestination.About)
+                val date = java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", java.util.Locale.US).format(java.util.Calendar.getInstance().time)
+                logLauncher.launch("ModuBoard_log_$date.txt")
             }, divider = false)
         }
         ModuAdvancedAccordion(forceAdvanced) {
@@ -1506,5 +1544,245 @@ private fun SystemCategory(navigate: (String) -> Unit, onOpenOnboarding: () -> U
             PrefToggle(DebugSettings.PREF_SLIDING_KEY_INPUT_PREVIEW, "Prévia de deslize", Defaults.PREF_SLIDING_KEY_INPUT_PREVIEW)
             ModuActionRow("Exportar dicionários dinâmicos", "Depuração avançada", onClick = { navigate(SettingsDestination.Debug) }, divider = false)
         }
+    }
+    if (showLicense) {
+        AlertDialog(
+            onDismissRequest = { showLicense = false },
+            title = { Text("Licenças Open-Source") },
+            text = {
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    Text("ModuBoard é baseado no HeliBoard e distribuído sob GPL-3.0.\n\nApache-2.0 e CC-BY-SA-4.0 cobrem componentes e recursos de terceiros conforme seus avisos originais.", color = p.text)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showLicense = false }) { Text("Fechar") } },
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dicionário pessoal (Compose, sem tela legada)
+// ---------------------------------------------------------------------------------------------
+@Composable
+fun ModuPersonalDictionaryDialog(onDismiss: () -> Unit, onNotify: (String) -> Unit) {
+    val context = LocalContext.current
+    val p = moduPalette()
+    var refresh by remember { mutableIntStateOf(0) }
+    val words = remember(refresh) { readPersonalDictionaryWords(context) }
+    var showAdd by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<ModuPersonalWord?>(null) }
+    var deleting by remember { mutableStateOf<ModuPersonalWord?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+        title = { Text("Dicionário pessoal") },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                if (words.isEmpty()) {
+                    Text("Nenhuma palavra adicionada ainda.", color = p.textSecondary)
+                } else {
+                    words.forEach { word ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { editing = word }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(word.word, color = p.text)
+                                Text(
+                                    listOfNotNull(word.shortcut?.takeIf { it.isNotBlank() }?.let { "atalho: $it" }, word.locale).joinToString(" · "),
+                                    fontSize = 11.sp,
+                                    color = p.textSecondary,
+                                )
+                            }
+                            IconButton(onClick = { deleting = word }) {
+                                ModuIcon(ModuGlyph.TRASH, size = 16.dp, color = p.danger)
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = { showAdd = true }, modifier = Modifier.fillMaxWidth()) {
+                    ModuIcon(ModuGlyph.PLUS, size = 16.dp, color = p.accentText)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Adicionar palavra")
+                }
+            }
+        },
+    )
+    if (showAdd) {
+        ModuPersonalWordEditorDialog(
+            initial = null,
+            onDismiss = { showAdd = false },
+            onSave = { word, shortcut, locale ->
+                runCatching {
+                    android.provider.UserDictionary.Words.addWord(context, word, 250, shortcut, if (locale.isBlank()) null else java.util.Locale.forLanguageTag(locale))
+                }
+                showAdd = false
+                refresh++
+                onNotify("Palavra adicionada")
+            },
+        )
+    }
+    editing?.let { current ->
+        ModuPersonalWordEditorDialog(
+            initial = current,
+            onDismiss = { editing = null },
+            onSave = { word, shortcut, locale ->
+                runCatching {
+                    context.contentResolver.delete(
+                        android.provider.UserDictionary.Words.CONTENT_URI,
+                        "word=?",
+                        arrayOf(current.word),
+                    )
+                    android.provider.UserDictionary.Words.addWord(context, word, current.frequency, shortcut, if (locale.isBlank()) null else java.util.Locale.forLanguageTag(locale))
+                }
+                editing = null
+                refresh++
+                onNotify("Palavra atualizada")
+            },
+        )
+    }
+    deleting?.let { current ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Excluir palavra?") },
+            text = { Text("Remover “${current.word}” do dicionário pessoal?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    runCatching {
+                        context.contentResolver.delete(
+                            android.provider.UserDictionary.Words.CONTENT_URI,
+                            "word=?",
+                            arrayOf(current.word),
+                        )
+                    }
+                    deleting = null
+                    refresh++
+                    onNotify("Palavra removida")
+                }) { Text("Excluir") }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+@Composable
+private fun ModuPersonalWordEditorDialog(
+    initial: ModuPersonalWord?,
+    onDismiss: () -> Unit,
+    onSave: (String, String?, String) -> Unit,
+) {
+    var word by remember { mutableStateOf(initial?.word.orEmpty()) }
+    var shortcut by remember { mutableStateOf(initial?.shortcut.orEmpty()) }
+    var locale by remember { mutableStateOf(initial?.locale.orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) "Adicionar palavra" else "Editar palavra") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = word, onValueChange = { word = it }, label = { Text("Palavra") })
+                OutlinedTextField(value = shortcut, onValueChange = { shortcut = it }, label = { Text("Atalho (opcional)") })
+                OutlinedTextField(value = locale, onValueChange = { locale = it }, label = { Text("Idioma (ex.: pt-BR)") })
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { if (word.isNotBlank()) onSave(word.trim(), shortcut.trim().ifBlank { null }, locale.trim()) }, enabled = word.isNotBlank()) {
+                Text("Salvar")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Gerenciador de dicionários .dict (Compose, sem tela legada)
+// ---------------------------------------------------------------------------------------------
+@Composable
+fun ModuDictionaryManagerDialog(onDismiss: () -> Unit, onNotify: (String) -> Unit) {
+    val context = LocalContext.current
+    val p = moduPalette()
+    var refresh by remember { mutableIntStateOf(0) }
+    val dirs = remember(refresh) { DictionaryInfoUtils.getCacheDirectories(context) }
+    var pendingUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var pendingLocale by remember { mutableStateOf("pt-BR") }
+    var showLocaleDialog by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            pendingUri = uri
+            showLocaleDialog = true
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+        title = { Text("Gerenciador de dicionários .dict") },
+        text = {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+                if (dirs.isEmpty()) {
+                    Text("Nenhum dicionário instalado.", color = p.textSecondary)
+                } else {
+                    dirs.forEach { dir ->
+                        Text(dir.name, fontWeight = FontWeight.SemiBold, color = p.text, modifier = Modifier.padding(top = 8.dp))
+                        dir.listFiles()?.sortedBy { it.name }?.forEach { file ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(file.name, color = p.text)
+                                    Text("${file.length() / 1024} KB", fontSize = 11.sp, color = p.textSecondary)
+                                }
+                                TextButton(onClick = {
+                                    runCatching { file.delete() }
+                                    refresh++
+                                    onNotify("Dicionário removido")
+                                }) { Text("Remover") }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(onClick = { launcher.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
+                    ModuIcon(ModuGlyph.PLUS, size = 16.dp, color = p.accentText)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Adicionar dicionário")
+                }
+            }
+        },
+    )
+    if (showLocaleDialog) {
+        AlertDialog(
+            onDismissRequest = { showLocaleDialog = false },
+            title = { Text("Idioma do dicionário") },
+            text = {
+                OutlinedTextField(value = pendingLocale, onValueChange = { pendingLocale = it }, label = { Text("Locale (ex.: pt-BR)") })
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val uri = pendingUri
+                    if (uri != null) {
+                        runCatching {
+                            val input = context.contentResolver.openInputStream(uri)
+                            val locale = java.util.Locale.forLanguageTag(pendingLocale.ifBlank { "pt-BR" })
+                            val dir = DictionaryInfoUtils.getCacheDirectoryForLocale(locale, context)
+                            val name = (uri.lastPathSegment ?: "dict").substringAfterLast('/')
+                            if (dir != null) {
+                                java.io.File(dir, name).outputStream().use { out -> input?.copyTo(out) }
+                            }
+                        }
+                    }
+                    pendingUri = null
+                    showLocaleDialog = false
+                    refresh++
+                    onNotify("Dicionário adicionado")
+                }) { Text("Salvar") }
+            },
+            dismissButton = { TextButton(onClick = { showLocaleDialog = false }) { Text("Cancelar") } },
+        )
     }
 }

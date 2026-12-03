@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -484,7 +485,7 @@ fun ModuBackupExportDialog(onDismiss: () -> Unit, onExported: (String) -> Unit) 
     val prefs = context.prefs()
     val p = moduPalette()
     val scope = rememberCoroutineScope()
-    val backup = remember { buildBackup(prefs) }
+    val backup = remember { buildBackup(context, prefs) }
     var error by remember { mutableStateOf<String?>(null) }
     val stamp = remember { SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).format(Date()) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -507,7 +508,8 @@ fun ModuBackupExportDialog(onDismiss: () -> Unit, onExported: (String) -> Unit) 
         title = { Text("Exportar .modubackup", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = p.text) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${backup.entries.size} preferências serão incluídas (ajustes, temas e módulos).", fontSize = 13.sp, color = p.textSecondary)
+                Text("${backup.entries.size} preferências · ${backup.themes.size} temas · ${backup.personalWords.size} palavras.", fontSize = 13.sp, color = p.textSecondary)
+                Text("Chaves secretas (API key da IA) não são incluídas por segurança.", fontSize = 11.5.sp, color = p.textSecondary)
                 if (error != null) Text(error!!, fontSize = 12.sp, color = p.danger)
             }
         },
@@ -530,7 +532,9 @@ fun ModuBackupImportDialog(onDismiss: () -> Unit, onNotify: (String) -> Unit) {
     var parsed by remember { mutableStateOf<ModuBackupFile?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var reading by remember { mutableStateOf(false) }
-    var entryCount by remember { mutableIntStateOf(0) }
+    var restorePrefs by remember { mutableStateOf(true) }
+    var restoreThemes by remember { mutableStateOf(true) }
+    var restorePersonal by remember { mutableStateOf(true) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         reading = true
@@ -539,7 +543,6 @@ fun ModuBackupImportDialog(onDismiss: () -> Unit, onNotify: (String) -> Unit) {
             val file = runCatching { moduJson.decodeFromString<ModuBackupFile>(text ?: "") }.getOrNull()
             val validation = validateBackup(file)
             parsed = if (validation == null) file else null
-            entryCount = file?.entries?.size ?: 0
             error = validation
             reading = false
         }
@@ -553,9 +556,22 @@ fun ModuBackupImportDialog(onDismiss: () -> Unit, onNotify: (String) -> Unit) {
                 if (parsed == null) {
                     Text("Escolha o arquivo .modubackup. Uma prévia aparece antes de aplicar.", fontSize = 13.sp, color = p.textSecondary)
                 } else {
+                    val file = parsed!!
                     Text("Prévia do backup", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.text)
-                    Text("Criado em: ${parsed!!.createdAt}", fontSize = 12.5.sp, color = p.textSecondary)
-                    Text("$entryCount preferências serão aplicadas.", fontSize = 12.5.sp, color = p.textSecondary)
+                    Text("Criado em: ${file.createdAt} · v${file.version}", fontSize = 12.5.sp, color = p.textSecondary)
+                    Text("${file.entries.size} preferências · ${file.themes.size} temas · ${file.personalWords.size} palavras", fontSize = 12.5.sp, color = p.textSecondary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = restorePrefs, onCheckedChange = { restorePrefs = it })
+                        Text("Configurações", color = p.text)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = restoreThemes, onCheckedChange = { restoreThemes = it })
+                        Text("Temas salvos", color = p.text)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = restorePersonal, onCheckedChange = { restorePersonal = it })
+                        Text("Dicionário pessoal", color = p.text)
+                    }
                     Text("As preferências atuais serão substituídas pelas do arquivo.", fontSize = 11.5.sp, color = p.danger)
                 }
                 if (reading) Text("Lendo arquivo…", fontSize = 12.sp, color = p.textSecondary)
@@ -566,10 +582,10 @@ fun ModuBackupImportDialog(onDismiss: () -> Unit, onNotify: (String) -> Unit) {
             val file = parsed
             if (file != null) {
                 TextButton(onClick = {
-                    restoreBackup(context, file)
+                    restoreBackup(context, file, restorePrefs, restoreThemes, restorePersonal)
                     onNotify("Backup restaurado · reabra o teclado para aplicar")
                     onDismiss()
-                }) { Text("Aplicar backup", color = p.accentText, fontWeight = FontWeight.SemiBold) }
+                }) { Text("Restaurar agora", color = p.accentText, fontWeight = FontWeight.SemiBold) }
             } else {
                 TextButton(onClick = { launcher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
                     Text("Escolher arquivo", color = p.accentText, fontWeight = FontWeight.SemiBold)
