@@ -78,6 +78,7 @@ import java.util.Locale
 // Busca global
 // ---------------------------------------------------------------------------------------------
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ModuSearchOverlay(
     onClose: () -> Unit,
@@ -87,99 +88,164 @@ fun ModuSearchOverlay(
     val index = remember { moduSearchIndex() }
     var query by remember { mutableStateOf("") }
     val results = remember(query) { searchModuItems(index, query) }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(Unit) {
+        runCatching { focus.requestFocus() }
+        keyboard?.show()
+    }
+    DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
 
     Surface(Modifier.fillMaxSize(), color = p.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ModuBackButton(onClose)
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Buscar configurações, módulos e ajustes", fontSize = 13.sp, color = p.textSecondary) },
-                    singleLine = true,
-                    leadingIcon = { ModuIcon(ModuGlyph.SEARCH, size = 16.dp, color = p.textSecondary) },
-                    textStyle = TextStyle(fontSize = 14.sp, color = p.text),
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = p.accent,
-                        unfocusedBorderColor = p.border,
-                        focusedContainerColor = p.surface,
-                        unfocusedContainerColor = p.surface,
-                        cursorColor = p.accent,
-                    ),
-                )
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(p.surface)
+                        .border(1.dp, p.accent.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ModuIcon(ModuGlyph.SEARCH, size = 16.dp, color = p.textSecondary)
+                    Box(Modifier.weight(1f)) {
+                        if (query.isEmpty()) {
+                            Text("Buscar ajustes, módulos e temas", fontSize = 13.5.sp, color = p.textSecondary, maxLines = 1)
+                        }
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            textStyle = TextStyle(fontSize = 14.sp, color = p.text),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(p.accent),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(focus),
+                        )
+                    }
+                    if (query.isNotEmpty()) {
+                        Box(
+                            Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(p.surfaceAlt)
+                                .clickable { query = "" },
+                            contentAlignment = Alignment.Center,
+                        ) { ModuIcon(ModuGlyph.CLOSE, size = 12.dp, color = p.textSecondary) }
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
             if (query.isBlank()) {
                 Text(
-                    "Busque por idiomas, autocorreção, temas, emojis, clipboard, IA, backup ou qualquer ajuste avançado.",
+                    "Busque por altura, foto, AMOLED, emojis, teclas fixadas, códigos, IA, backup ou qualquer ajuste avançado.",
                     fontSize = 12.5.sp,
                     color = p.textSecondary,
+                    lineHeight = 17.sp,
                 )
                 Spacer(Modifier.height(14.dp))
                 Text("Sugestões", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
                 Spacer(Modifier.height(8.dp))
-                listOf("emoji", "autocorreção", "tema", "clipboard", "ia", "backup").forEach { suggestion ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { query = suggestion }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ModuIcon(ModuGlyph.SEARCH, size = 14.dp, color = p.textSecondary)
-                        Text(suggestion, fontSize = 13.5.sp, color = p.text)
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    moduSearchChips.forEach { suggestion ->
+                        Text(
+                            suggestion,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = p.accentText,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(p.accentSoft)
+                                .clickable { query = suggestion }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
                     }
                 }
             } else {
                 Text(
-                    "${results.size} resultado(s)",
+                    if (results.isEmpty()) "Nenhum resultado" else "${results.size} resultado" + if (results.size == 1) "" else "s",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = p.textSecondary,
                 )
                 Spacer(Modifier.height(8.dp))
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     results.forEach { item ->
-                        Column(
+                        Row(
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .clickable {
+                                    keyboard?.hide()
                                     onClose()
                                     onSelect(item)
                                 }
-                                .padding(horizontal = 12.dp, vertical = 11.dp),
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(11.dp),
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(item.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = p.text, modifier = Modifier.weight(1f))
-                                if (item.isAdvanced) {
+                            Box(
+                                Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(p.surfaceAlt),
+                                contentAlignment = Alignment.Center,
+                            ) { ModuIcon(item.glyph, size = 17.dp, color = p.accentText) }
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(
-                                        "avançado",
-                                        fontSize = 10.5.sp,
-                                        color = p.accentText,
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(p.accentSoft)
-                                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                                        item.title,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = p.text,
+                                        maxLines = 2,
+                                        modifier = Modifier.weight(1f, fill = false),
                                     )
+                                    if (item.isAdvanced) {
+                                        Text(
+                                            "avançado",
+                                            fontSize = 9.5.sp,
+                                            color = p.accentText,
+                                            maxLines = 1,
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(p.accentSoft)
+                                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                                        )
+                                    }
                                 }
+                                Text(item.subtitle, fontSize = 11.5.sp, color = p.textSecondary, lineHeight = 15.sp, maxLines = 2)
+                                Text(item.breadcrumb, fontSize = 10.5.sp, color = p.textSecondary, lineHeight = 14.sp, maxLines = 1)
                             }
-                            Text(item.subtitle, fontSize = 12.sp, color = p.textSecondary, maxLines = 2)
-                            Text(item.breadcrumb, fontSize = 10.5.sp, color = p.textSecondary)
                         }
                         ModuDivider()
                     }
                     if (results.isEmpty()) {
-                        Text(
-                            "Nada encontrado. Tente outra palavra ou remova acentos.",
-                            fontSize = 12.5.sp,
-                            color = p.textSecondary,
-                            modifier = Modifier.padding(vertical = 16.dp),
-                        )
+                        Column(
+                            Modifier.fillMaxWidth().padding(top = 28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                Modifier.size(48.dp).clip(CircleShape).background(p.surfaceAlt),
+                                contentAlignment = Alignment.Center,
+                            ) { ModuIcon(ModuGlyph.SEARCH, size = 22.dp, color = p.textSecondary) }
+                            Text("Nenhum ajuste encontrado", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+                            Text(
+                                "Tente outra palavra: nomes, sinônimos ou termos em inglês também funcionam.",
+                                fontSize = 12.sp,
+                                color = p.textSecondary,
+                                lineHeight = 16.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                        }
                     }
                 }
             }

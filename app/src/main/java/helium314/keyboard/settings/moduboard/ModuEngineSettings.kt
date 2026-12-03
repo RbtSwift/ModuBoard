@@ -157,6 +157,8 @@ fun moduLayoutsForLocale(context: Context, locale: Locale): List<String> =
         .sorted()
 
 fun moduLayoutLabel(name: String): String = when (name.lowercase()) {
+    "emoji_bottom_row" -> "Clássica (categorias)"
+    "emoji_bottom_row_with_action" -> "Compacta com ações"
     "qwerty" -> "QWERTY"
     "azerty" -> "AZERTY"
     "qwertz" -> "QWERTZ"

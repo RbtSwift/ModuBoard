@@ -315,6 +315,7 @@ enum class ModuGlyph {
     SPARKLES, CLIPBOARD, MOVE, TYPE, LANGUAGES, WAND, GLIDE, COLUMNS, EYE_OFF, USB,
     SEARCH, HOME, GRID, BACK, CLOSE, CHECK, CHEVRON_DOWN, CHEVRON_RIGHT, PLUS, TRASH,
     MONITOR, SUN, MOON, RESET, SHIELD, SEND, COPY, PENCIL, IMAGE,
+    MIC, GEAR, UNDO, REDO, SCISSORS, ARROWS,
 }
 
 @Composable
@@ -650,6 +651,59 @@ fun ModuIcon(
                     lineTo(15.5f * s, 5.5f * s)
                 }
                 drawPath(path, color, style = Stroke(sw))
+            }
+            ModuGlyph.MIC -> {
+                roundRect(8.6f, 3f, 6.8f, 11f, 3.4f)
+                val path = Path().apply {
+                    moveTo(5.4f * s, 11.4f * s)
+                    cubicTo(5.4f * s, 15f * s, 8.2f * s, 17.4f * s, 12f * s, 17.4f * s)
+                    cubicTo(15.8f * s, 17.4f * s, 18.6f * s, 15f * s, 18.6f * s, 11.4f * s)
+                }
+                drawPath(path, color, style = Stroke(sw, cap = StrokeCap.Round))
+                line(12f, 17.6f, 12f, 21f); line(9f, 21f, 15f, 21f)
+            }
+            ModuGlyph.GEAR -> {
+                drawCircle(color, 3.4f * s, p(12f, 12f), style = Stroke(sw))
+                drawCircle(color, 7.4f * s, p(12f, 12f), style = Stroke(sw))
+                for (i in 0 until 8) {
+                    val a = Math.toRadians((i * 45).toDouble())
+                    val dx = (Math.cos(a) * 9.4).toFloat()
+                    val dy = (Math.sin(a) * 9.4).toFloat()
+                    line(12f + dx * 0.74f, 12f + dy * 0.74f, 12f + dx, 12f + dy)
+                }
+            }
+            ModuGlyph.UNDO -> {
+                val path = Path().apply {
+                    moveTo(4.6f * s, 10.4f * s)
+                    cubicTo(6.4f * s, 6.4f * s, 10.6f * s, 4.6f * s, 14.4f * s, 6f * s)
+                    cubicTo(18.4f * s, 7.4f * s, 20f * s, 11.6f * s, 18.2f * s, 15.4f * s)
+                    cubicTo(17f * s, 18f * s, 14.4f * s, 19.4f * s, 11.8f * s, 19.6f * s)
+                }
+                drawPath(path, color, style = Stroke(sw, cap = StrokeCap.Round))
+                line(4.4f, 4.4f, 4.4f, 10.6f); line(4.4f, 10.6f, 10.6f, 10.6f)
+            }
+            ModuGlyph.REDO -> {
+                val path = Path().apply {
+                    moveTo(19.4f * s, 10.4f * s)
+                    cubicTo(17.6f * s, 6.4f * s, 13.4f * s, 4.6f * s, 9.6f * s, 6f * s)
+                    cubicTo(5.6f * s, 7.4f * s, 4f * s, 11.6f * s, 5.8f * s, 15.4f * s)
+                    cubicTo(7f * s, 18f * s, 9.6f * s, 19.4f * s, 12.2f * s, 19.6f * s)
+                }
+                drawPath(path, color, style = Stroke(sw, cap = StrokeCap.Round))
+                line(19.6f, 4.4f, 19.6f, 10.6f); line(19.6f, 10.6f, 13.4f, 10.6f)
+            }
+            ModuGlyph.SCISSORS -> {
+                drawCircle(color, 2.6f * s, p(6.4f, 17.6f), style = Stroke(sw))
+                drawCircle(color, 2.6f * s, p(6.4f, 6.4f), style = Stroke(sw))
+                line(8.6f, 8.2f, 19.6f, 18.4f)
+                line(8.6f, 15.8f, 19.6f, 5.6f)
+            }
+            ModuGlyph.ARROWS -> {
+                line(12f, 4f, 12f, 20f); line(4f, 12f, 20f, 12f)
+                line(12f, 4f, 9.4f, 6.6f); line(12f, 4f, 14.6f, 6.6f)
+                line(12f, 20f, 9.4f, 17.4f); line(12f, 20f, 14.6f, 17.4f)
+                line(4f, 12f, 6.6f, 9.4f); line(4f, 12f, 6.6f, 14.6f)
+                line(20f, 12f, 17.4f, 9.4f); line(20f, 12f, 17.4f, 14.6f)
             }
         }
     }

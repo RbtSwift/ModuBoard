@@ -78,15 +78,6 @@ fun themeDisplayName(prefs: android.content.SharedPreferences): String =
 
 fun themeDisplayName(context: Context): String = themeDisplayName(context.prefs())
 
-private fun skinToneLabel(value: String): String = when (value) {
-    "\uD83C\uDFFB" -> "tom claro"
-    "\uD83C\uDFFC" -> "tom médio-claro"
-    "\uD83C\uDFFD" -> "tom médio"
-    "\uD83C\uDFFE" -> "tom médio-escuro"
-    "\uD83C\uDFFF" -> "tom escuro"
-    else -> "tom neutro"
-}
-
 fun categorySubtitle(
     category: ModuCategory,
     context: Context,
@@ -110,17 +101,20 @@ fun categorySubtitle(
             }
         }
         ModuCategory.APPEARANCE_THEMES -> themeDisplayName(prefs)
-        ModuCategory.EMOJIS ->
-            if (readBool(prefs, Settings.PREF_SHOW_EMOJI_KEY, true)) {
-                "Tecla ativa · ${skinToneLabel(readString(prefs, Settings.PREF_EMOJI_SKIN_TONE, ""))}"
-            } else {
-                "Painel nativo"
-            }
-        ModuCategory.TOP_BAR -> when (readString(prefs, Settings.PREF_TOOLBAR_MODE, "EXPANDABLE")) {
-            "HIDDEN" -> "Oculta globalmente"
-            "SUGGESTION_STRIP" -> "Apenas sugestões"
-            "TOOLBAR_KEYS" -> "Apenas teclas"
-            else -> "Teclas + sugestões"
+        ModuCategory.EMOJIS -> ModuEmoji.homeSubtitle(
+            readBool(prefs, Settings.PREF_SHOW_EMOJI_KEY, Defaults.PREF_SHOW_EMOJI_KEY),
+            readBool(prefs, Settings.PREF_INLINE_EMOJI_SEARCH, Defaults.PREF_INLINE_EMOJI_SEARCH),
+        )
+        ModuCategory.TOP_BAR -> {
+            val aiEnabled = ModuPrefs.module(prefs, ModuModuleKey.AI_ASSISTANT)
+            val visibleNames = ModuToolbarCatalog.visibleKeys(aiEnabled).map { it.name }.toSet()
+            val pinned = enabledToolbarCount(
+                mergeToolbarKeys(
+                    parseToolbarKeys(readString(prefs, Settings.PREF_PINNED_TOOLBAR_KEYS, Defaults.PREF_PINNED_TOOLBAR_KEYS)),
+                    ModuToolbarCatalog.names,
+                ).filter { it.name in visibleNames }
+            )
+            ModuToolbarCatalog.homeSubtitle(readString(prefs, Settings.PREF_TOOLBAR_MODE, Defaults.PREF_TOOLBAR_MODE), pinned)
         }
         ModuCategory.DICTIONARIES_BACKUP -> "$dictionaryCount .dict · backup"
         ModuCategory.SYSTEM_ABOUT -> "v${BuildConfig.VERSION_NAME} · GPL3"

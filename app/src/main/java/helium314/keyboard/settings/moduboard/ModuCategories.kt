@@ -81,8 +81,8 @@ fun ModuCategoryScreen(
             ModuCategory.KEYBOARD_LAYOUT -> KeyboardLayoutCategory(onNotify, forceAdvanced)
             ModuCategory.TYPING_CORRECTION -> TypingCategory(onNotify, forceAdvanced)
             ModuCategory.APPEARANCE_THEMES -> AppearanceCategory(navigate, onOpenThemeStudio, onEditTheme, onNotify, forceAdvanced)
-            ModuCategory.EMOJIS -> EmojisCategory(navigate, forceAdvanced)
-            ModuCategory.TOP_BAR -> TopBarCategory(navigate, forceAdvanced)
+            ModuCategory.EMOJIS -> EmojisCategory(forceAdvanced)
+            ModuCategory.TOP_BAR -> TopBarCategory(forceAdvanced)
             ModuCategory.DICTIONARIES_BACKUP -> DictionariesCategory(navigate, onNotify, forceAdvanced)
             ModuCategory.SYSTEM_ABOUT -> SystemCategory(navigate, onOpenOnboarding, onNotify, forceAdvanced)
         }
@@ -1100,70 +1100,299 @@ private fun SpaceBarTextDialog(initial: String, onDismiss: () -> Unit, onConfirm
 
 // 5 — Emojis
 @Composable
-private fun EmojisCategory(navigate: (String) -> Unit, forceAdvanced: Boolean) {
+private fun EmojisCategory(forceAdvanced: Boolean) {
+    val context = LocalContext.current
+    val prefs = context.prefs()
+    val p = moduPalette()
+    var refresh by remember { mutableIntStateOf(0) }
+    var skinTone by remember(refresh) {
+        mutableStateOf(readString(prefs, Settings.PREF_EMOJI_SKIN_TONE, Defaults.PREF_EMOJI_SKIN_TONE))
+    }
+    var emojiScale by remember(refresh) {
+        mutableStateOf(prefs.getFloat(Settings.PREF_EMOJI_FONT_SCALE, Defaults.PREF_EMOJI_FONT_SCALE))
+    }
+    var showLayoutPicker by remember { mutableStateOf(false) }
+
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        CategoryCard {
-            PrefToggle(Settings.PREF_SHOW_EMOJI_KEY, "Tecla dedicada de emoji", true, "Na fileira inferior do teclado")
-            PrefToggle(Settings.PREF_INLINE_EMOJI_SEARCH, "Busca integrada de emojis", Defaults.PREF_INLINE_EMOJI_SEARCH, "Encontre emojis digitando o nome")
-            PrefToggle(Settings.PREF_SUGGEST_EMOJIS, "Sugestões de emojis na barra", Defaults.PREF_SUGGEST_EMOJIS, divider = false)
-        }
-        CategoryCard {
-            PrefSelect(
-                Settings.PREF_EMOJI_SKIN_TONE,
-                "Tom de pele padrão",
-                Defaults.PREF_EMOJI_SKIN_TONE,
-                listOf(
-                    "Neutro" to "",
-                    "\uD83D\uDC4B Tom claro" to "\uD83C\uDFFB",
-                    "\uD83D\uDC4B Tom médio-claro" to "\uD83C\uDFFC",
-                    "\uD83D\uDC4B Tom médio" to "\uD83C\uDFFD",
-                    "\uD83D\uDC4B Tom médio-escuro" to "\uD83C\uDFFE",
-                    "\uD83D\uDC4B Tom escuro" to "\uD83C\uDFFF",
-                ),
+        ModuCard {
+            PrefToggle(
+                Settings.PREF_SHOW_EMOJI_KEY,
+                "Tecla dedicada de emoji",
+                Defaults.PREF_SHOW_EMOJI_KEY,
+                "Tecla de emoji na fileira inferior",
             )
-            PrefFloatSlider(Settings.PREF_EMOJI_FONT_SCALE, "Escala da fonte de emojis", Defaults.PREF_EMOJI_FONT_SCALE, 0.8f..1.3f, steps = 9, valueLabel = { percentLabel(it * 100f) }, divider = false)
+            PrefToggle(
+                Settings.PREF_INLINE_EMOJI_SEARCH,
+                "Busca integrada de emojis",
+                Defaults.PREF_INLINE_EMOJI_SEARCH,
+                "Encontre emojis digitando o nome em português",
+            )
+            PrefToggle(
+                Settings.PREF_SUGGEST_EMOJIS,
+                "Sugestões de emojis na barra",
+                Defaults.PREF_SUGGEST_EMOJIS,
+                "Sugestões de emojis enquanto você digita",
+                divider = false,
+            )
         }
+
+        ModuCard {
+            ModuSkinTonePicker(skinTone) { value ->
+                skinTone = value
+                prefs.edit { putString(Settings.PREF_EMOJI_SKIN_TONE, value) }
+                applyPrefChange(context, Settings.PREF_EMOJI_SKIN_TONE)
+                refresh++
+            }
+            ModuDivider()
+            ModuSliderRow(
+                title = "Escala da fonte de emojis",
+                subtitle = "Tamanho dos emojis nas teclas",
+                value = emojiScale,
+                range = 0.75f..1.35f,
+                steps = 11,
+                valueLabel = { percentLabel(it * 100f) },
+                onValueChange = { value ->
+                    emojiScale = value
+                    prefs.edit { putFloat(Settings.PREF_EMOJI_FONT_SCALE, value) }
+                    applyPrefChange(context, Settings.PREF_EMOJI_FONT_SCALE)
+                },
+                resetLabel = "Redefinir",
+                onReset = {
+                    emojiScale = 1f
+                    prefs.edit { putFloat(Settings.PREF_EMOJI_FONT_SCALE, 1f) }
+                    applyPrefChange(context, Settings.PREF_EMOJI_FONT_SCALE)
+                },
+                divider = false,
+            )
+        }
+
         ModuAdvancedAccordion(forceAdvanced) {
-            PrefToggle(Settings.PREF_EMOJI_KEY_FIT, "Ajustar emoji à tecla", Defaults.PREF_EMOJI_KEY_FIT)
-            PrefToggle(Settings.PREF_SHOW_EMOJI_DESCRIPTIONS, "Descrições de emojis", Defaults.PREF_SHOW_EMOJI_DESCRIPTIONS, "Requer dicionário de emojis baixado")
-            PrefToggle(Settings.PREF_ABC_AFTER_EMOJI, "Voltar ao alfabético após emoji", false)
-            ModuActionRow("Layout da linha inferior de emojis", "Categorias, compacta ou clássica", onClick = { navigate(SettingsDestination.Layouts) })
-            ModuActionRow("Fonte personalizada de emojis (.ttf)", "Escolher uma fonte de emojis no aparelho", onClick = { navigate(SettingsDestination.Appearance) })
-            ModuActionRow("Dicionários de emojis", "Gerenciar pacotes de busca de emojis", onClick = { navigate(SettingsDestination.Dictionaries) }, divider = false)
+            ModuCard {
+                EmojiVersionRow(refresh) { refresh++ }
+                ModuEmojiFontRow {
+                    refresh++
+                }
+                PrefToggle(Settings.PREF_EMOJI_KEY_FIT, "Ajustar emoji à tecla", Defaults.PREF_EMOJI_KEY_FIT, "Redimensiona o emoji para caber na tecla")
+                PrefToggle(
+                    Settings.PREF_SHOW_EMOJI_DESCRIPTIONS,
+                    "Descrições de emojis",
+                    Defaults.PREF_SHOW_EMOJI_DESCRIPTIONS,
+                    "Leitor de tela e busca usam a descrição do emoji",
+                )
+                PrefToggle(Settings.PREF_ABC_AFTER_EMOJI, "Voltar ao alfabético após emoji", Defaults.PREF_ABC_AFTER_EMOJI, "Ao escolher um emoji, o teclado volta para as letras")
+                ModuActionRow(
+                    "Layout da linha inferior de emojis",
+                    "Escolha o desenho das categorias e ações",
+                    valueText = moduLayoutLabel(moduEmojiBottomLayoutDefault(prefs)),
+                    onClick = { showLayoutPicker = true },
+                    divider = false,
+                )
+            }
+        }
+
+        ModuCard(onClick = null) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(p.accentSoft),
+                    contentAlignment = Alignment.Center,
+                ) { ModuIcon(ModuGlyph.SMILE, size = 19.dp, color = p.accentText) }
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Prévia no teclado real", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+                    Text(
+                        if (prefs.getBoolean(Settings.PREF_INLINE_EMOJI_SEARCH, Defaults.PREF_INLINE_EMOJI_SEARCH))
+                            "A busca de emojis em português aparece acima do painel nativo."
+                        else "A busca integrada está desligada nas opções acima.",
+                        fontSize = 12.sp,
+                        color = p.textSecondary,
+                        lineHeight = 16.sp,
+                    )
+                }
+            }
         }
     }
+
+    if (showLayoutPicker) {
+        ModuLayoutPickerDialog(
+            title = "Linha inferior de emojis",
+            subtitle = "Layout usado embaixo do painel de emojis",
+            layouts = remember { moduEmojiBottomLayouts(context) },
+            selected = moduEmojiBottomLayoutDefault(prefs),
+            allowDefault = false,
+            onPick = { name ->
+                if (name != null) {
+                    moduSetDefaultLayout(context, LayoutType.EMOJI_BOTTOM, name)
+                    refresh++
+                }
+                showLayoutPicker = false
+            },
+            onDismiss = { showLayoutPicker = false },
+        )
+    }
+}
+
+@Composable
+private fun EmojiVersionRow(refreshKey: Int, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = context.prefs()
+    val stored = remember(refreshKey) {
+        if (prefs.contains(Settings.PREF_EMOJI_MAX_SDK)) prefs.getInt(Settings.PREF_EMOJI_MAX_SDK, 0) else null
+    }
+    val options = remember {
+        listOf("Padrão do sistema" to ModuEmoji.SYSTEM_DEFAULT_VERSION) +
+            ModuEmoji.versions.map { it.label to it.sdk.toString() }
+    }
+    ModuSelectRow(
+        title = "Versões máximas do emoji",
+        subtitle = "Emojis que o teclado pode exibir; automático detecta do sistema",
+        value = stored?.toString() ?: ModuEmoji.SYSTEM_DEFAULT_VERSION,
+        options = options,
+        onSelect = { value ->
+            prefs.edit {
+                if (value == ModuEmoji.SYSTEM_DEFAULT_VERSION) remove(Settings.PREF_EMOJI_MAX_SDK)
+                else putInt(Settings.PREF_EMOJI_MAX_SDK, value.toInt())
+            }
+            applyPrefChange(context, Settings.PREF_EMOJI_MAX_SDK)
+            onChanged()
+        },
+    )
 }
 
 // 6 — Barra Superior
 @Composable
-private fun TopBarCategory(navigate: (String) -> Unit, forceAdvanced: Boolean) {
+private fun TopBarCategory(forceAdvanced: Boolean) {
     val context = LocalContext.current
     val prefs = context.prefs()
+    val p = moduPalette()
+    var refresh by remember { mutableIntStateOf(0) }
+    var showKeys by remember { mutableStateOf(false) }
+    var showPinned by remember { mutableStateOf(false) }
+    var showCodes by remember { mutableStateOf(false) }
+    val mode = readString(prefs, Settings.PREF_TOOLBAR_MODE, Defaults.PREF_TOOLBAR_MODE)
+    val aiEnabled = ModuPrefs.module(prefs, ModuModuleKey.AI_ASSISTANT)
+    val visible = ModuToolbarCatalog.visibleKeys(aiEnabled)
+    val toolbarStates = remember(refresh) {
+        mergeToolbarKeys(
+            parseToolbarKeys(readString(prefs, Settings.PREF_TOOLBAR_KEYS, Defaults.PREF_TOOLBAR_KEYS)),
+            ModuToolbarCatalog.names,
+        )
+    }
+    val pinnedStates = remember(refresh) {
+        mergeToolbarKeys(
+            parseToolbarKeys(readString(prefs, Settings.PREF_PINNED_TOOLBAR_KEYS, Defaults.PREF_PINNED_TOOLBAR_KEYS)),
+            ModuToolbarCatalog.names,
+        )
+    }
+    fun count(states: List<ModuToolbarKeyState>): Int =
+        states.count { it.enabled && visible.any { info -> info.name == it.name } }
+
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        CategoryCard {
-            PrefSelect(
-                Settings.PREF_TOOLBAR_MODE,
-                "Modo da barra",
-                readString(prefs, Settings.PREF_TOOLBAR_MODE, "EXPANDABLE"),
-                listOf(
-                    "Teclas + sugestões" to "EXPANDABLE",
-                    "Apenas teclas" to "TOOLBAR_KEYS",
-                    "Apenas sugestões" to "SUGGESTION_STRIP",
-                    "Oculta" to "HIDDEN",
-                ),
+        ModuCard {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Modo da barra superior", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+                Text(
+                    "Escolha o que aparece acima das teclas",
+                    fontSize = 12.sp,
+                    color = p.textSecondary,
+                )
+            }
+            ModuDivider()
+            ModuToolbarModeSelector(mode) { value ->
+                prefs.edit { putString(Settings.PREF_TOOLBAR_MODE, value) }
+                if (value == "HIDDEN") prefs.edit { putBoolean(Settings.PREF_TOOLBAR_HIDING_GLOBAL, true) }
+                applyPrefChange(context, Settings.PREF_TOOLBAR_MODE)
+                refresh++
+            }
+        }
+
+        if (mode == "HIDDEN") {
+            ModuCard {
+                PrefToggle(
+                    Settings.PREF_TOOLBAR_HIDING_GLOBAL,
+                    "Ocultar globalmente",
+                    Defaults.PREF_TOOLBAR_HIDING_GLOBAL,
+                    "Mantém a barra escondida mesmo em apps que a mostrariam",
+                    divider = false,
+                )
+            }
+        }
+
+        ModuCard {
+            ModuActionRow(
+                title = "Escolher e ordenar teclas",
+                subtitle = "Ative, desative e reordene com as setas",
+                valueText = "${count(toolbarStates)} ativas",
+                onClick = { showKeys = true },
             )
-            PrefToggle(Settings.PREF_TOOLBAR_HIDING_GLOBAL, "Ocultar globalmente", Defaults.PREF_TOOLBAR_HIDING_GLOBAL, "Esconder a barra em todos os apps")
-            ModuActionRow("Escolher teclas da barra", "Ativar, desativar e reordenar", onClick = { navigate(SettingsDestination.Toolbar) })
-            ModuActionRow("Teclas fixadas", "Teclas sempre visíveis na barra", onClick = { navigate(SettingsDestination.Toolbar) }, divider = false)
+            ModuActionRow(
+                title = "Teclas fixadas",
+                subtitle = "Sempre visíveis quando há sugestões",
+                valueText = "${count(pinnedStates)} fixadas",
+                onClick = { showPinned = true },
+                divider = false,
+            )
         }
+
         ModuAdvancedAccordion(forceAdvanced) {
-            PrefToggle(Settings.PREF_QUICK_PIN_TOOLBAR_KEYS, "Fixar rapidamente", Defaults.PREF_QUICK_PIN_TOOLBAR_KEYS, "Pressão longa na tecla para fixar")
-            PrefToggle(Settings.PREF_AUTO_SHOW_TOOLBAR, "Mostrar automaticamente", Defaults.PREF_AUTO_SHOW_TOOLBAR)
-            PrefToggle(Settings.PREF_AUTO_HIDE_TOOLBAR, "Ocultar automaticamente", Defaults.PREF_AUTO_HIDE_TOOLBAR)
-            PrefToggle(Settings.PREF_VARIABLE_TOOLBAR_DIRECTION, "Direção variável", Defaults.PREF_VARIABLE_TOOLBAR_DIRECTION)
-            PrefToggle(Settings.PREF_SHOW_ONLY_TOOLBAR_WITH_HARDWARE_KEYBOARD, "Apenas com teclado físico", Defaults.PREF_SHOW_ONLY_TOOLBAR_WITH_HARDWARE_KEYBOARD)
-            ModuActionRow("Personalizar códigos das teclas", "Atalhos de teclado para as teclas da barra", onClick = { navigate(SettingsDestination.Toolbar) }, divider = false)
+            ModuCard {
+                PrefToggle(
+                    Settings.PREF_QUICK_PIN_TOOLBAR_KEYS,
+                    "Fixar rapidamente",
+                    Defaults.PREF_QUICK_PIN_TOOLBAR_KEYS,
+                    "Pressão longa na tecla fixa ou desafixa",
+                )
+                PrefToggle(Settings.PREF_AUTO_SHOW_TOOLBAR, "Mostrar automaticamente", Defaults.PREF_AUTO_SHOW_TOOLBAR, "Mostra a barra ao digitar")
+                PrefToggle(Settings.PREF_AUTO_HIDE_TOOLBAR, "Ocultar automaticamente", Defaults.PREF_AUTO_HIDE_TOOLBAR, "Esconde a barra sem uso")
+                PrefToggle(
+                    Settings.PREF_VARIABLE_TOOLBAR_DIRECTION,
+                    "Direção variável",
+                    Defaults.PREF_VARIABLE_TOOLBAR_DIRECTION,
+                    "Ajusta o sentido da barra ao idioma",
+                )
+                PrefToggle(
+                    Settings.PREF_SHOW_ONLY_TOOLBAR_WITH_HARDWARE_KEYBOARD,
+                    "Apenas com teclado físico",
+                    Defaults.PREF_SHOW_ONLY_TOOLBAR_WITH_HARDWARE_KEYBOARD,
+                    "Exibe a barra somente com teclado Bluetooth ou USB",
+                )
+                ModuActionRow(
+                    title = "Personalizar códigos das teclas",
+                    subtitle = "Código do Android enviado por cada tecla",
+                    onClick = { showCodes = true },
+                    divider = false,
+                )
+            }
         }
+    }
+
+    if (showKeys) {
+        ModuToolbarKeysDialog(
+            title = "Teclas da barra",
+            subtitle = "Ordem e visibilidade das teclas acima do teclado",
+            prefKey = Settings.PREF_TOOLBAR_KEYS,
+            defaultValue = Defaults.PREF_TOOLBAR_KEYS,
+            aiEnabled = aiEnabled,
+            onDismiss = { showKeys = false; refresh++ },
+            onNotify = { refresh++ },
+        )
+    }
+    if (showPinned) {
+        ModuToolbarKeysDialog(
+            title = "Teclas fixadas",
+            subtitle = "Aparecem sempre junto das sugestões",
+            prefKey = Settings.PREF_PINNED_TOOLBAR_KEYS,
+            defaultValue = Defaults.PREF_PINNED_TOOLBAR_KEYS,
+            aiEnabled = aiEnabled,
+            onDismiss = { showPinned = false; refresh++ },
+            onNotify = { refresh++ },
+        )
+    }
+    if (showCodes) {
+        ModuToolbarCodesDialog(
+            aiEnabled = aiEnabled,
+            onDismiss = { showCodes = false; refresh++ },
+            onNotify = { refresh++ },
+        )
     }
 }
 
