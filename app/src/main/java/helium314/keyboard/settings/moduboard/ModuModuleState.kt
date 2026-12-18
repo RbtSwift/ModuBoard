@@ -8,6 +8,7 @@ import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsSubtype
+import helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings
 import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.utils.ScriptUtils.script
@@ -60,6 +61,15 @@ object ModuModuleState {
         ModuModuleKey.TEXT_EXPANDER ->
             prefs.getBoolean(Settings.PREF_AUTOCORRECT_SHORTCUTS, Defaults.PREF_AUTOCORRECT_SHORTCUTS)
         ModuModuleKey.CURSOR_TOUCHPAD -> cursorEnabled(prefs)
+        ModuModuleKey.KEY_POPUPS ->
+            prefs.getBoolean(Settings.PREF_SHOW_HINTS, Defaults.PREF_SHOW_HINTS)
+        ModuModuleKey.GLIDE_TYPING ->
+            prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
+        ModuModuleKey.SPLIT_KEYBOARD -> ergonomicEnabled(prefs)
+        ModuModuleKey.PRIVACY_INCOGNITO ->
+            prefs.getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE)
+        ModuModuleKey.PHYSICAL_KEYBOARD ->
+            prefs.getBoolean(Settings.PREF_ENABLE_HARDWARE_KEYBOARD, Defaults.PREF_ENABLE_HARDWARE_KEYBOARD)
         else -> prefs.getBoolean(
             ModuPrefs.MODULE_PREFIX + key.id,
             ModuModuleDefaults.of(key),
@@ -77,8 +87,59 @@ object ModuModuleState {
                 ModuPrefs.setModule(prefs, key, enabled)
             }
             ModuModuleKey.CURSOR_TOUCHPAD -> setCursorEnabled(prefs, enabled)
+            ModuModuleKey.KEY_POPUPS -> {
+                prefs.edit { putBoolean(Settings.PREF_SHOW_HINTS, enabled) }
+                ModuPrefs.setModule(prefs, key, enabled)
+            }
+            ModuModuleKey.GLIDE_TYPING -> {
+                prefs.edit { putBoolean(Settings.PREF_GESTURE_INPUT, enabled) }
+                ModuPrefs.setModule(prefs, key, enabled)
+            }
+            ModuModuleKey.SPLIT_KEYBOARD -> setErgonomicEnabled(prefs, enabled)
+            ModuModuleKey.PRIVACY_INCOGNITO -> {
+                prefs.edit { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, enabled) }
+                ModuPrefs.setModule(prefs, key, enabled)
+            }
+            ModuModuleKey.PHYSICAL_KEYBOARD -> {
+                prefs.edit { putBoolean(Settings.PREF_ENABLE_HARDWARE_KEYBOARD, enabled) }
+                ModuPrefs.setModule(prefs, key, enabled)
+            }
             else -> ModuPrefs.setModule(prefs, key, enabled)
         }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Modo ergonômico: teclado dividido + uma mão (chaves reais indexadas do motor)
+    // -----------------------------------------------------------------------------------------
+
+    /** Quatro chaves reais de teclado dividido (retrato, paisagem, dobrado, dobrado em paisagem). */
+    val splitKeys: List<String> get() = SplitKeyboardKeys
+
+    /** Modo uma mão é indexado por 3 condições (paisagem, dividido, dobrado) → 8 chaves reais. */
+    val oneHandedModeKeys: List<String> get() = OneHandedModeKeysAll
+    val oneHandedGravityKeys: List<String> get() = OneHandedGravityKeysAll
+    val oneHandedScaleKeys: List<String> get() = OneHandedScaleKeysAll
+
+    fun splitEnabled(prefs: SharedPreferences): Boolean =
+        splitKeys.any { prefs.getBoolean(it, Defaults.PREF_ENABLE_SPLIT_KEYBOARD) }
+
+    fun oneHandedEnabled(prefs: SharedPreferences): Boolean =
+        oneHandedModeKeys.any { prefs.getBoolean(it, Defaults.PREF_ONE_HANDED_MODE) }
+
+    /** O módulo "Teclado Dividido & Uma Mão" está ativo com qualquer modo ergonômico real ligado. */
+    fun ergonomicEnabled(prefs: SharedPreferences): Boolean = splitEnabled(prefs) || oneHandedEnabled(prefs)
+
+    /** Desliga todos os modos ergonômicos ou liga o dividido em retrato (efeito visível imediato). */
+    fun setErgonomicEnabled(prefs: SharedPreferences, enabled: Boolean) {
+        prefs.edit {
+            if (!enabled) {
+                splitKeys.forEach { putBoolean(it, false) }
+                oneHandedModeKeys.forEach { putBoolean(it, false) }
+            } else {
+                putBoolean(Settings.PREF_ENABLE_SPLIT_KEYBOARD, true)
+            }
+        }
+        ModuPrefs.setModule(prefs, ModuModuleKey.SPLIT_KEYBOARD, enabled)
     }
 
     /** Gestos de cursor/touchpad estão ativos se algum deslize real estiver configurado. */
@@ -132,6 +193,15 @@ object ModuModuleState {
                     }
                     ModuPrefs.setModule(prefs, module.key, ModuModuleDefaults.of(module.key))
                 }
+                ModuModuleKey.SPLIT_KEYBOARD -> {
+                    prefs.edit {
+                        splitKeys.forEach { remove(it) }
+                        oneHandedModeKeys.forEach { remove(it) }
+                        oneHandedGravityKeys.forEach { remove(it) }
+                        oneHandedScaleKeys.forEach { remove(it) }
+                    }
+                    ModuPrefs.setModule(prefs, module.key, ModuModuleDefaults.of(module.key))
+                }
                 else -> setEnabled(prefs, module.key, ModuModuleDefaults.of(module.key))
             }
         }
@@ -142,6 +212,24 @@ object ModuModuleState {
 
 const val SWIPE_NONE = "NONE"
 
+private fun prefKeys3(prefix: String): List<String> =
+    (0 until 8).map { createPrefKeyForBooleanSettings(prefix, it, 3) }
+
+// Listas de nível de arquivo: evitam ciclo de inicialização com [ENGINE_KEYS].
+private val SplitKeyboardKeys = listOf(
+    Settings.PREF_ENABLE_SPLIT_KEYBOARD,
+    Settings.PREF_ENABLE_SPLIT_KEYBOARD_LANDSCAPE,
+    Settings.PREF_ENABLE_SPLIT_KEYBOARD_FOLDED,
+    Settings.PREF_ENABLE_SPLIT_KEYBOARD_FOLDED_LANDSCAPE,
+)
+private val OneHandedModeKeysAll = prefKeys3(Settings.PREF_ONE_HANDED_MODE_PREFIX)
+private val OneHandedGravityKeysAll = prefKeys3(Settings.PREF_ONE_HANDED_GRAVITY_PREFIX)
+private val OneHandedScaleKeysAll = prefKeys3(Settings.PREF_ONE_HANDED_SCALE_PREFIX)
+
+/** Tamanho do espaçador central: 2 condições (paisagem, dobrado) → 4 chaves reais. */
+fun splitSpacerKey(landscape: Boolean, folded: Boolean = false): String =
+    createPrefKeyForBooleanSettings(Settings.PREF_SPLIT_SPACER_SCALE_PREFIX, (if (landscape) 1 else 0) + (if (folded) 2 else 0), 2)
+
 /** Chaves do motor recarregadas quando um interruptor mestre muda. */
 val ENGINE_KEYS = listOf(
     Settings.PREF_SPACE_HORIZONTAL_SWIPE,
@@ -151,7 +239,11 @@ val ENGINE_KEYS = listOf(
     Settings.PREF_AUTOCORRECT_SHORTCUTS,
     Settings.PREF_SHOW_LANGUAGE_SWITCH_KEY,
     Settings.PREF_SPACE_TO_CHANGE_LANG,
-)
+    Settings.PREF_SHOW_HINTS,
+    Settings.PREF_GESTURE_INPUT,
+    Settings.PREF_ALWAYS_INCOGNITO_MODE,
+    Settings.PREF_ENABLE_HARDWARE_KEYBOARD,
+) + SplitKeyboardKeys + OneHandedModeKeysAll
 
 // ---------------------------------------------------------------------------------------------
 // Área de transferência

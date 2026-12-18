@@ -159,11 +159,11 @@ fun ModuModuleScreen(
             ModuModuleKey.CURSOR_TOUCHPAD -> CursorModule(forceAdvanced)
             ModuModuleKey.TEXT_EXPANDER -> ExpanderModule(enabled, forceAdvanced, onNotify)
             ModuModuleKey.MULTILINGUAL -> MultilingualModule(enabled, forceAdvanced, onNotify)
-            ModuModuleKey.KEY_POPUPS -> KeyPopupsModule(navigate)
-            ModuModuleKey.GLIDE_TYPING -> GlideModule(navigate)
-            ModuModuleKey.SPLIT_KEYBOARD -> SplitModule()
-            ModuModuleKey.PRIVACY_INCOGNITO -> PrivacyModule()
-            ModuModuleKey.PHYSICAL_KEYBOARD -> PhysicalModule()
+            ModuModuleKey.KEY_POPUPS -> KeyPopupsModule(enabled, forceAdvanced, onNotify)
+            ModuModuleKey.GLIDE_TYPING -> GlideModule(enabled, forceAdvanced, onNotify)
+            ModuModuleKey.SPLIT_KEYBOARD -> SplitModule(enabled, forceAdvanced, onNotify)
+            ModuModuleKey.PRIVACY_INCOGNITO -> PrivacyModule(enabled, forceAdvanced, onNotify)
+            ModuModuleKey.PHYSICAL_KEYBOARD -> PhysicalModule(enabled, forceAdvanced, onNotify)
         }
     }
 }
@@ -432,114 +432,6 @@ private fun presetsFor(provider: AiProvider): List<String> = when (provider) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Os 4 módulos nativos de produtividade (Fase 6) vivem em ModuProductivityModules.kt
+// Fase 6: 4 módulos de produtividade em ModuProductivityModules.kt
+// Fase 7: 5 módulos nativos em ModuNativeModules.kt
 // ---------------------------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------------------------
-// Atalhos nas Teclas
-// ---------------------------------------------------------------------------------------------
-
-@Composable
-private fun KeyPopupsModule(navigate: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ModuleCard {
-            PrefToggle(Settings.PREF_SHOW_HINTS, "Mostrar dicas nas teclas", Defaults.PREF_SHOW_HINTS)
-            PrefToggle(Settings.PREF_SHOW_POPUP_HINTS, "Dicas nas teclas de pop-up", Defaults.PREF_SHOW_POPUP_HINTS)
-            PrefSelect(
-                Settings.PREF_MORE_POPUP_KEYS,
-                "Nível das pop-ups",
-                Defaults.PREF_MORE_POPUP_KEYS,
-                listOf(
-                    "Normal" to "NORMAL",
-                    "Principal" to "MAIN",
-                    "Mais" to "MORE",
-                    "Todas" to "ALL",
-                ),
-            )
-            PrefToggle(Settings.PREF_REMOVE_REDUNDANT_POPUPS, "Remover pop-ups redundantes", Defaults.PREF_REMOVE_REDUNDANT_POPUPS)
-            PrefToggle(Settings.PREF_SHOW_TLD_POPUP_KEYS, "Teclas TLD (.com, .br)", Defaults.PREF_SHOW_TLD_POPUP_KEYS, divider = false)
-        }
-        ModuleCard {
-            ModuActionRow("Ordem das pop-ups", "Ordem e fonte das dicas", onClick = { navigate(SettingsDestination.Advanced) })
-            ModuActionRow("Moedas personalizadas", "Símbolos de moeda nas pop-ups", onClick = { navigate(SettingsDestination.Advanced) })
-            ModuActionRow("Pontuação personalizada", "Símbolos de pontuação disponíveis", onClick = { navigate(SettingsDestination.Advanced) }, divider = false)
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Digitação por Deslize
-// ---------------------------------------------------------------------------------------------
-
-@Composable
-private fun GlideModule(navigate: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ModuleCard {
-            PrefToggle(Settings.PREF_GESTURE_INPUT, "Ativar gestos de deslize", Defaults.PREF_GESTURE_INPUT)
-            PrefToggle(Settings.PREF_GESTURE_PREVIEW_TRAIL, "Mostrar trilha", Defaults.PREF_GESTURE_PREVIEW_TRAIL, "Cor definida pelo tema")
-            PrefIntSlider(Settings.PREF_GESTURE_TRAIL_FADEOUT_DURATION, "Duração da trilha", Defaults.PREF_GESTURE_TRAIL_FADEOUT_DURATION, 100..600, valueLabel = { "$it ms" })
-            PrefToggle(Settings.PREF_GESTURE_FLOATING_PREVIEW_TEXT, "Prévia flutuante", Defaults.PREF_GESTURE_FLOATING_PREVIEW_TEXT)
-            PrefToggle(Settings.PREF_GESTURE_FLOATING_PREVIEW_DYNAMIC, "Prévia dinâmica", Defaults.PREF_GESTURE_FLOATING_PREVIEW_DYNAMIC, divider = false)
-        }
-        ModuleCard {
-            PrefIntSlider(Settings.PREF_GESTURE_FAST_TYPING_COOLDOWN, "Intervalo de digitação rápida", Defaults.PREF_GESTURE_FAST_TYPING_COOLDOWN, 50..300, valueLabel = { "$it ms" })
-            PrefToggle(Settings.PREF_AUTOSPACE_BEFORE_GESTURE_TYPING, "Espaço automático antes do gesto", Defaults.PREF_AUTOSPACE_BEFORE_GESTURE_TYPING)
-            PrefToggle(Settings.PREF_AUTOSPACE_AFTER_GESTURE_TYPING, "Espaço automático após o gesto", Defaults.PREF_AUTOSPACE_AFTER_GESTURE_TYPING)
-            ModuActionRow("Biblioteca externa de gestos", "Carregar uma biblioteca .so compatível", onClick = { navigate(SettingsDestination.GestureTyping) }, divider = false)
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Teclado Dividido
-// ---------------------------------------------------------------------------------------------
-
-@Composable
-private fun SplitModule() {
-    val spacerKeys = (0 until 4).map { createPrefKeyForBooleanSettings(Settings.PREF_SPLIT_SPACER_SCALE_PREFIX, it, 2) }
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ModuleCard {
-            PrefToggle(Settings.PREF_ENABLE_SPLIT_KEYBOARD, "Retrato", Defaults.PREF_ENABLE_SPLIT_KEYBOARD)
-            PrefToggle(Settings.PREF_ENABLE_SPLIT_KEYBOARD_LANDSCAPE, "Paisagem", false)
-            PrefToggle(Settings.PREF_ENABLE_SPLIT_KEYBOARD_FOLDED, "Dobrado", false)
-            PrefToggle(Settings.PREF_ENABLE_SPLIT_KEYBOARD_FOLDED_LANDSCAPE, "Dobrado em paisagem", false, divider = false)
-        }
-        ModuleCard {
-            PrefScaleSlider(spacerKeys, "Espaçamento do divisor central", 1f, null, 0.4f..1.6f, steps = 11, divider = false)
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Privacidade & Modo Anônimo
-// ---------------------------------------------------------------------------------------------
-
-@Composable
-private fun PrivacyModule() {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ModuleCard {
-            PrefToggle(Settings.PREF_ALWAYS_INCOGNITO_MODE, "Modo anônimo", Defaults.PREF_ALWAYS_INCOGNITO_MODE, "Não aprende nem salva o que você digita")
-            PrefToggle(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, "Sugestões personalizadas", Defaults.PREF_KEY_USE_PERSONALIZED_DICTS)
-            PrefToggle(Settings.PREF_ADD_TO_PERSONAL_DICTIONARY, "Adicionar palavras automaticamente", Defaults.PREF_ADD_TO_PERSONAL_DICTIONARY, divider = false)
-        }
-        ModuleCard {
-            PrefToggle(Settings.PREF_USE_CONTACTS, "Procurar nomes de contatos", false, "Requer permissão de contatos")
-            PrefToggle(Settings.PREF_USE_APPS, "Procurar nomes de aplicativos", false, divider = false)
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Teclado Físico
-// ---------------------------------------------------------------------------------------------
-
-@Composable
-private fun PhysicalModule() {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        ModuleCard {
-            PrefToggle(Settings.PREF_ENABLE_HARDWARE_KEYBOARD, "Suporte a teclado físico", Defaults.PREF_ENABLE_HARDWARE_KEYBOARD, "Bluetooth ou USB")
-            PrefToggle(Settings.PREF_SHOW_ONLY_TOOLBAR_WITH_HARDWARE_KEYBOARD, "Barra apenas com teclado físico", Defaults.PREF_SHOW_ONLY_TOOLBAR_WITH_HARDWARE_KEYBOARD)
-            PrefToggle(Settings.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY, "Alt + tecla abre emojis", Defaults.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY, divider = false)
-        }
-    }
-}

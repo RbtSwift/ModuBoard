@@ -52,6 +52,10 @@ class ModuModulesTest {
             .putString(Settings.PREF_SPACE_HORIZONTAL_SWIPE, SWIPE_NONE)
             .putString(Settings.PREF_SPACE_VERTICAL_SWIPE, SWIPE_NONE)
             .putBoolean(Settings.PREF_DELETE_SWIPE, false)
+            .putBoolean(Settings.PREF_SHOW_HINTS, false)
+            .putBoolean(Settings.PREF_GESTURE_INPUT, false)
+            .putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, false)
+            .putBoolean(Settings.PREF_ENABLE_HARDWARE_KEYBOARD, false)
             .apply()
         assertEquals(0, ModuModuleState.activeCount(prefs))
 
@@ -65,6 +69,9 @@ class ModuModulesTest {
         assertFalse(prefs.getBoolean("modu_module_ai_assistant", true))
         assertTrue(ModuModuleState.isEnabled(prefs, ModuModuleKey.CLIPBOARD))
         assertTrue(ModuModuleState.isEnabled(prefs, ModuModuleKey.TEXT_EXPANDER))
+        assertTrue(prefs.getBoolean(Settings.PREF_SHOW_HINTS, false))
+        assertTrue(prefs.getBoolean(Settings.PREF_GESTURE_INPUT, false))
+        assertFalse(ModuModuleState.isEnabled(prefs, ModuModuleKey.SPLIT_KEYBOARD))
     }
 
     @Test
